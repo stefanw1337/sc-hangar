@@ -1,0 +1,441 @@
+
+  /* ===== Adjust here ===== */
+  :root {
+    --hangar-card-min: 480px;  /* minimum card width – column count adapts to screen and zoom */
+  }
+
+  /* --- Wider page --- */
+  /* Only the hangar page itself: RSI's pop-up dialogs (Exchange, Gift, Rename …) reuse classes such as
+     .content-wrapper / .inner-content, and became screen-wide when these were widened everywhere */
+  .page-wrapper,
+  #contentbody,
+  #billing.content-wrapper,
+  #billing .inner-content,
+  *:has(> ul.list-items),
+  *:has(ul.list-items) {
+    max-width: none !important;
+  }
+  /* All ancestors of the list (except html/body) get full width, even if RSI set a fixed width */
+  *:has(ul.list-items):not(html):not(body) {
+    width: auto !important;
+    float: none !important;
+    margin-right: 0 !important;
+  }
+
+  /* --- The list becomes a grid --- */
+  ul.list-items {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--hangar-card-min), 100%), 1fr)) !important;
+    width: 100% !important;
+    gap: 16px !important;
+    padding: 0 !important;
+  }
+
+  ul.list-items > li {
+    position: relative !important;
+    width: auto !important;
+    margin: 0 !important;
+    float: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  ul.list-items > li .row {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+  }
+
+  /* --- Large image at the top of each card --- */
+  ul.list-items > li [style*="background-image"] {
+    display: block !important;
+    position: relative !important;
+    float: none !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    aspect-ratio: 16 / 9 !important;
+    margin: 0 0 10px 0 !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+    background-color: #0b1218 !important;
+  }
+
+  ul.list-items > li *:has(> [style*="background-image"]) {
+    float: none !important;
+    width: 100% !important;
+    box-sizing: border-box !important;   /* RSI's frame has padding: without this it stuck out past the card's text */
+    height: auto !important;
+    max-width: none !important;
+  }
+
+  ul.list-items > li img {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 16 / 9 !important;
+    object-fit: cover !important;
+  }
+
+  /* --- Text section --- */
+  ul.list-items .wrapper-col {
+    float: none !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;            /* remove the margin RSI reserves for the side image */
+    padding: 0 11px 16px !important;  /* text lines up with the picture's left and right edges */
+    box-sizing: border-box !important;
+    position: static !important;
+    left: auto !important;
+    /* The text under the picture as a table: the title across the top, then two equal columns
+       ("Created" | "Contains", then HangarXPLOR's "Melt Value" | …),
+       so the text sits in the same place on every card */
+    display: grid !important;
+    /* first column as wide as the longest "Created" date in the hangar (measured by the hangar script,
+       --hx-date-w), the rest for "Contains", which is the one with long text */
+    grid-template-columns: minmax(0, var(--hx-date-w, 230px)) minmax(0, 1fr) !important;
+    column-gap: 16px !important;
+    row-gap: 6px !important;
+    align-items: start !important;
+  }
+  ul.list-items .wrapper-col > .title-col { grid-column: 1 / -1 !important; padding-top: 14px !important; }
+  /* the same space between picture and name everywhere (HangarXPLOR's titles had no top margin, so they
+     sat right against the picture) */
+  ul.list-items .wrapper-col > .title-col h3 { margin-top: 0 !important; }
+  /* not the expand arrow, the Upgrades button or the giftable badge: they need their own size and place */
+  ul.list-items .wrapper-col > :not(.arrow):not(.js-expand-arrow):not(.js-upgrade-log):not(.giftable) {
+    float: none !important;
+    width: auto !important;
+    max-width: none !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    min-width: 0 !important;
+  }
+  /* The table text smaller than RSI's 16px, to suit the narrower cards (the same size as the "Base Pledge" line) */
+  ul.list-items .wrapper-col > :not(.title-col):not(.arrow):not(.js-expand-arrow):not(.js-upgrade-log):not(.giftable) { font-size: 13px !important; line-height: 1.4 !important; }
+  /* Titles always take two lines' height, so the table starts at the same height on cards side by side */
+  ul.list-items .title-col h3 { min-height: 2.6em !important; }
+
+  ul.list-items h3 {
+    font-size: 15px !important;
+    line-height: 1.3 !important;
+    white-space: normal !important;
+  }
+
+  /* Expand arrow: always in the same spot (card's top-right corner), on its own dark button
+     so it doesn't sit loose on top of the picture */
+  #billing ul.list-items > li > .row { position: relative !important; }
+  ul.list-items .js-expand-arrow,
+  ul.list-items .arrow {
+    position: absolute !important;
+    top: 18px !important;
+    right: 18px !important;
+    left: auto !important;
+    bottom: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+    z-index: 5 !important;
+    /* the arrow graphic stays as it is; the shadows draw the button around it */
+    box-shadow: 0 0 0 9px rgba(8, 16, 24, 0.85), 0 0 0 10px rgba(37, 228, 255, 0.55) !important;
+    border-radius: 2px;
+    transition: box-shadow .15s;
+  }
+  ul.list-items .js-expand-arrow:hover,
+  ul.list-items .arrow:hover {
+    box-shadow: 0 0 0 9px rgba(12, 30, 45, 0.95), 0 0 0 10px #25e4ff, 0 0 14px 10px rgba(37, 228, 255, 0.35) !important;
+  }
+
+  /* ===== HangarXPLOR panel on the left ===== */
+  /* The outer panel is taller than its content and covers RSI's left menu:
+     make it invisible and let clicks pass through to the menu underneath */
+  .js-bulk-ui {
+    background: transparent !important;
+    opacity: 1 !important;
+    pointer-events: none !important;
+    /* Moved from the top-left corner (where it covered "Back to Dashboard") to the empty space
+       in the bottom-left corner; it stays there while scrolling */
+    position: fixed !important;
+    top: auto !important;
+    bottom: 24px !important;
+    /* a bit smaller, from its bottom-left corner, so it doesn't reach over the cards */
+    transform: scale(0.8) !important;
+    transform-origin: left bottom !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  /* Only the part with the total value and the CSV/JSON buttons:
+     dimmed by default, lights up on hover */
+  .js-bulk-ui .inner {
+    pointer-events: auto !important;
+    background: rgba(12, 19, 25, 0.35) !important;
+    opacity: 0.6 !important;
+    transition: opacity 0.2s, background 0.2s !important;
+  }
+  .js-bulk-ui .inner:hover {
+    background: rgba(12, 19, 25, 0.9) !important;
+    opacity: 1 !important;
+  }
+
+  /* The dark box below (RSI's left menu) fully transparent */
+  #billing .sidenav,
+  #billing .side-nav,
+  #billing .sidebar,
+  #billing [class*="sidenav"],
+  #billing [class*="sidebar"],
+  #billing [class*="side-nav"] {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  /* ===== Precise rules based on RSI's actual structure =====
+     #billing.content-wrapper > .content (flex row) > [menu] + .inner-content > ul.list-items */
+  #billing .content > .inner-content {
+    flex: 1 1 auto !important;   /* fill the rest of the row next to the menu */
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+  #billing ul.list-items li .wrapper-col {
+    margin-left: 0 !important;   /* RSI sets 140px to make room for the side image */
+  }
+
+  /* ===== Whole image without cropping, with a blurred fill behind ===== */
+  ul.list-items > li [style*="background-image"] {
+    background-size: 0 0 !important;       /* hide the element's own background – the pseudo-elements draw it */
+    overflow: hidden !important;
+    isolation: isolate;
+  }
+  ul.list-items > li [style*="background-image"]::before,
+  ul.list-items > li [style*="background-image"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: inherit;
+    background-repeat: no-repeat;
+    background-position: center;
+    pointer-events: none;
+  }
+  /* Blurred, dark copy that fills the whole frame */
+  ul.list-items > li [style*="background-image"]::before {
+    background-size: cover;
+    filter: blur(18px) brightness(0.45);
+    transform: scale(1.1);                  /* hide light edges from the blur */
+    z-index: -1;
+  }
+  /* The whole image, uncropped */
+  ul.list-items > li [style*="background-image"]::after {
+    background-size: contain;
+    z-index: 0;
+  }
+  /* Option "fill the card" (toolbar button / Tampermonkey menu): no blurred edges, the picture is cropped */
+  /* Wide pictures are cut on the right only: RSI puts badges such as "Chairman's Club" in the top-left corner */
+  html.hx-pic-fill ul.list-items > li [style*="background-image"]::after { background-size: cover; background-position: left center; }
+  html.hx-pic-fill ul.list-items > li [style*="background-image"]::before { display: none; }
+
+  /* ===== Expanded card: contents open in a window on top of the page =====
+     RSI structure: li > div.row.active > [div.basic-infos (card)] + [div.items (contents)]
+     The card itself stays exactly as it is; only .items is shown as a centred window.
+     The backdrop and close button are added by the companion script. */
+
+  #billing ul.list-items > li > .row.active > .items {
+    position: fixed !important;
+    top: 6vh !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: min(1200px, 90vw) !important;
+    height: auto !important;
+    max-height: 88vh !important;
+    overflow: auto !important;
+    margin: 0 !important;
+    padding: 24px 32px !important;
+    z-index: 10001 !important;
+    background: rgba(8, 18, 28, 0.98) !important;
+    border: 1px solid rgba(37, 228, 255, 0.4) !important;
+    box-shadow: 0 20px 80px rgba(0, 0, 0, 0.8) !important;
+    box-sizing: border-box !important;
+    overflow-y: scroll !important;            /* always show the scrollbar */
+    scrollbar-width: auto !important;          /* Firefox */
+    scrollbar-color: #25e4ff rgba(12, 30, 45, 0.9) !important;
+  }
+  /* Chrome / Edge */
+  #billing ul.list-items > li > .row.active > .items::-webkit-scrollbar {
+    width: 12px;
+    display: block;
+  }
+  #billing ul.list-items > li > .row.active > .items::-webkit-scrollbar-track {
+    background: rgba(12, 30, 45, 0.9);
+  }
+  #billing ul.list-items > li > .row.active > .items::-webkit-scrollbar-thumb {
+    background: #25e4ff;
+    border: 3px solid rgba(12, 30, 45, 0.9);
+    border-radius: 6px;
+  }
+
+  /* Item tiles inside the window: a grid with several columns and larger images */
+  #billing ul.list-items > li > .row.active > .items *:has(> .item) {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)) !important;
+    gap: 16px !important;
+  }
+  #billing ul.list-items > li > .row.active > .items .item {
+    width: auto !important;
+    margin: 0 !important;
+    float: none !important;
+    min-width: 0 !important;
+  }
+  #billing ul.list-items > li > .row.active > .items .item .image {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 16 / 9 !important;
+    float: none !important;
+    cursor: zoom-in !important;
+  }
+
+  /* Card images can be clicked to open the full-resolution viewer */
+  #billing ul.list-items .basic-infos [style*="background-image"] {
+    cursor: zoom-in !important;
+  }
+
+  /* Dark backdrop behind the window */
+  .hx-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(2px);
+  }
+
+  /* Close button in the window's top-right corner */
+  /* Close ✕: no frame, tucked into the window's top-right corner, clear of RSI's Exchange/Gift buttons */
+  .hx-modal-close {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #25e4ff;
+    font-size: 24px;
+    line-height: 30px;
+    text-align: center;
+    cursor: pointer;
+    z-index: 2;
+    opacity: .75;
+    transition: opacity .15s, text-shadow .15s;
+  }
+  .hx-modal-close:hover {
+    opacity: 1;
+    text-shadow: 0 0 8px #25e4ff;
+  }
+
+  /* Highlight the card whose contents are open */
+  #billing ul.list-items > li > .row.active {
+    outline: 1px solid rgba(37, 228, 255, 0.5);
+  }
+
+  /* ===== Buy Back page: same wide card grid, at most three cards per row ===== */
+  #contentbody.buy-back-pledges .wrapper,
+  #billing.buy-back,
+  #billing.buy-back > .content,
+  #billing.buy-back .inner-content,
+  #billing.buy-back .available-pledges,
+  #billing.buy-back .js-buyback-results {
+    max-width: none !important;
+  }
+  #contentbody.buy-back-pledges .wrapper { width: auto !important; margin: 0 24px !important; }
+  #billing.buy-back,
+  #billing.buy-back > .content { width: auto !important; }
+  #billing.buy-back .inner-content { width: calc(100% - 240px) !important; }
+
+  #billing.buy-back ul.pledges {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(max(320px, calc((100% - 32px) / 3)), 1fr)) !important;
+    gap: 16px !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  #billing.buy-back ul.pledges > li {
+    display: flex !important;
+    width: auto !important;
+    margin: 0 !important;
+    float: none !important;
+  }
+  #billing.buy-back article.pledge {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: auto !important;
+    padding: 16px !important;
+    box-sizing: border-box !important;
+  }
+  #billing.buy-back article.pledge .information {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 !important;
+    position: relative !important;
+  }
+  #billing.buy-back article.pledge .information > div {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 !important;
+    width: auto !important;
+    margin: 0 !important;
+    float: none !important;
+  }
+
+  /* Large picture at the top */
+  #billing.buy-back article.pledge figure {
+    float: none !important;
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 0 12px !important;
+    padding: 0 !important;
+  }
+  #billing.buy-back article.pledge figure::before,
+  #billing.buy-back article.pledge figure::after { display: none !important; }
+  #billing.buy-back article.pledge figure img {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    max-width: none !important;
+    aspect-ratio: 16 / 9 !important;
+    object-fit: cover !important;
+    background: #0b1218 !important;
+  }
+
+  /* Text: full title (no "…"), the same size as the hangar cards */
+  #billing.buy-back article.pledge .pledge-title-row { width: auto !important; }
+  #billing.buy-back article.pledge h1 {
+    font-size: 17px !important;
+    line-height: 1.3 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    margin: 0 0 8px !important;
+  }
+  #billing.buy-back article.pledge dl { width: auto !important; margin: 0 0 12px !important; }
+
+  /* Buy Back button at the bottom right of the card */
+  #billing.buy-back article.pledge .buyback-action {
+    position: static !important;
+    margin-top: auto !important;
+    align-self: flex-end !important;
+    height: auto !important;
+  }
+
+  /* ===== Narrow windows (phones, small or zoomed browser windows) ===== */
+  /* The value box is only pinned to the bottom-left corner on wide screens; on narrow ones that corner is on top
+     of the cards (or outside the window), so it stays where HangarXPLOR puts it */
+  @media (max-width: 1199px) {
+    .js-bulk-ui {
+      position: static !important;
+      bottom: auto !important;
+      pointer-events: auto !important;
+      transform: none !important;
+    }
+    .js-bulk-ui .inner { opacity: 1 !important; }
+  }

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#132633"/><stop offset="1" stop-color="#060b10"/></linearGradient>
+    <radialGradient id="spot" cx=".5" cy=".62" r=".5"><stop offset="0" stop-color="#25e4ff" stop-opacity=".35"/><stop offset="1" stop-color="#25e4ff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="22" fill="url(#bg)"/>
+  <rect x="4" y="4" width="120" height="120" rx="22" fill="url(#spot)"/>
+  <!-- floor grid -->
+  <g stroke="#25e4ff" stroke-opacity=".35" stroke-width="1.5">
+    <line x1="14" y1="96" x2="114" y2="96"/><line x1="22" y1="106" x2="106" y2="106"/>
+    <line x1="64" y1="88" x2="64" y2="116"/><line x1="44" y1="88" x2="34" y2="116"/><line x1="84" y1="88" x2="94" y2="116"/>
+  </g>
+  <!-- original delta-wing ship, top view -->
+  <path transform="translate(0 6)" d="M64 18 L72 52 L104 78 L104 84 L74 76 L70 88 L58 88 L54 76 L24 84 L24 78 L56 52 Z" fill="#25e4ff"/>
+  <path transform="translate(0 6)" d="M64 30 L68 52 L64 60 L60 52 Z" fill="#0b1620"/>
+  <rect x="60" y="94" width="8" height="5" rx="1.5" fill="#9ff3ff"/>
+  <rect x="4" y="4" width="120" height="120" rx="22" fill="none" stroke="#25e4ff" stroke-opacity=".35" stroke-width="2"/>
+  <!-- "HD" badge (letters drawn as shapes, so no font is needed) -->
+  <g transform="translate(76 12)">
+    <rect width="40" height="24" rx="5" fill="#25e4ff"/>
+    <g fill="#06121a">
+      <!-- H -->
+      <rect x="6" y="5" width="4" height="14"/><rect x="15" y="5" width="4" height="14"/><rect x="6" y="10" width="13" height="4"/>
+      <!-- D -->
+      <path d="M22 5 H28 Q35 5 35 12 Q35 19 28 19 H22 Z M26 9 V15 H28 Q31 15 31 12 Q31 9 28 9 Z" fill-rule="evenodd"/>
+    </g>
+  </g>
+</svg>

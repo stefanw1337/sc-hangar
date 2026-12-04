@@ -1,0 +1,96 @@
+{
+  "manifest_version": 2,
+  "name": "Star Citizen Hangar Improvement",
+  "version": "1.0.14",
+  "description": "Better RSI hangar, Buy Back and store: card grids, sharp cached images, ship pictures for upgrades, Owned labels (faded if you own the ship in another edition), and New/Limited first across all store pages. Compatible with HangarXPLOR.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "sc-hangar-improvement@stefanw1337",
+      "strict_min_version": "115.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "https://robertsspaceindustries.com/*",
+    "https://media.robertsspaceindustries.com/*",
+    "https://starcitizen.tools/*",
+    "https://media.starcitizen.tools/*"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "browser_action": {
+    "default_title": "Star Citizen Hangar Improvement",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    },
+    "default_popup": "popup/popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://robertsspaceindustries.com/account/pledges*",
+        "https://robertsspaceindustries.com/*/account/pledges*"
+      ],
+      "css": [
+        "content/style.css"
+      ],
+      "js": [
+        "content/gm-shim.js",
+        "content/hires.js",
+        "content/expand.js",
+        "content/upgrades.js",
+        "content/paints-known.js",
+        "content/sort.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://robertsspaceindustries.com/account/buy-back-pledges*",
+        "https://robertsspaceindustries.com/*/account/buy-back-pledges*"
+      ],
+      "css": [
+        "content/style.css"
+      ],
+      "js": [
+        "content/gm-shim.js",
+        "content/hires.js",
+        "content/upgrades.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://robertsspaceindustries.com/*"
+      ],
+      "exclude_matches": [
+        "https://robertsspaceindustries.com/*account*"
+      ],
+      "js": [
+        "content/store-owned.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    "content/img/*.jpg"
+  ]
+}
