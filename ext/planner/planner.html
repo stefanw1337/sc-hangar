@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ship planner - SC Hangar Ship Planner</title>
+<link rel="stylesheet" href="planner.css">
+</head>
+<body>
+  <header>
+    <h1>Ship planner</h1>
+    <p class="sub"></p>
+  </header>
+  <main>
+    <section class="ship">
+      <div class="hx-views" role="toolbar" aria-label="View">
+        <button type="button" data-view="top" title="From above. Drag the ship to turn it, scroll to zoom">Top</button>
+        <button type="button" data-view="side">Side</button>
+        <button type="button" data-view="front">Front</button>
+        <span class="sep"></span>
+        <button type="button" id="look" title="Look of the ship">Hologram</button>
+        <button type="button" id="flip" title="If the ship points the wrong way: turn it round">&#8644;</button>
+      </div>
+      <div id="stage" class="hx-stage"></div>
+      <svg id="ship" viewBox="0 0 1000 420" role="img" aria-label="The ship seen from above, with its module positions" hidden></svg>
+      <div id="slotbar" class="slotbar"></div>
+      <div id="picker" class="picker" hidden></div>
+      <div class="presets">
+        <span>Ready-made sets:</span>
+        <div id="presets"></div>
+      </div>
+    </section>
+    <aside>
+      <div class="build-name">
+        <input id="name" type="text" placeholder="Name this layout" maxlength="60">
+        <button id="save" type="button">Save</button>
+        <button id="new" type="button" class="ghost">New</button>
+      </div>
+      <table id="prices"></table>
+      <p id="deal" class="deal"></p>
+      <p id="clash" class="clash" hidden></p>
+      <h2>Your saved layouts</h2>
+      <ul id="builds"></ul>
+      <p class="note">Prices in USD, before VAT, as the pledge store sold them (from the <a href="https://starcitizen.tools/" target="_blank" rel="noopener">Star Citizen Wiki</a>). Ships and modules are only on sale at times; "–" means no known price. Saved layouts stay in this browser. The 3D ships are RSI's own holoviewer models, loaded from robertsspaceindustries.com; the Endeavor module models are fan-made, loaded from GitHub.<br>Unofficial fan-made add-on, not affiliated with Cloud Imperium Games or Roberts Space Industries. Star Citizen® is a trademark of Cloud Imperium Rights LLC.</p>
+    </aside>
+  </main>
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/GLTFLoader.js"></script>
+  <script src="viewer.js"></script>
+  <script src="planner.js"></script>
+  <script src="views.js"></script>
+</body>
+</html>

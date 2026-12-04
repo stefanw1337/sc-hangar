@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect x="4" y="4" width="120" height="120" rx="22" fill="#0b1a24" stroke="#25e4ff" stroke-width="6"/>
+  <!-- a modular ship from above, bow left: spine, cab, engines, three pairs of module pods -->
+  <rect x="30" y="60" width="70" height="8" rx="3" fill="#9fb2c0"/>
+  <path d="M14 64 L32 50 L44 50 L44 78 L32 78 Z" fill="#d6dde3"/>
+  <rect x="98" y="52" width="16" height="24" rx="4" fill="#d6dde3"/>
+  <rect x="50" y="30" width="14" height="22" rx="3" fill="#25e4ff"/>
+  <rect x="50" y="76" width="14" height="22" rx="3" fill="#25e4ff"/>
+  <rect x="68" y="30" width="14" height="22" rx="3" fill="#5fbf5a"/>
+  <rect x="68" y="76" width="14" height="22" rx="3" fill="#5fbf5a"/>
+  <rect x="86" y="34" width="10" height="18" rx="3" fill="#e2575f"/>
+  <rect x="86" y="76" width="10" height="18" rx="3" fill="#e2575f"/>
+</svg>
