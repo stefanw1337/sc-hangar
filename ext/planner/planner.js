@@ -90,11 +90,11 @@ const SHIPS = [
   {
     id: 'caterpillar', name: 'Drake Caterpillar', hull: 330, draw: 'retaliator',
     model: '/media/lcpg319apivogr/source/DRAKE-Caterpillar.ctm',
-    about: 'The cargo deck is built from modules. Only the cargo modules exist so far; others are planned.',
-    slots: [{ id: 'm', label: 'Cargo modules', x: 400 }],
-    marks: { m: [0.5, 0, 0.6] },
+    about: 'Three modular cargo sections behind the command module (the two rear sections are fixed). Only cargo modules exist so far; others are planned.',
+    slots: [{ id: 'c', label: 'Fore', x: 300 }, { id: 'b', label: 'Middle', x: 420 }, { id: 'a', label: 'Aft', x: 540 }],
+    marks: { c: [0.36, 0, 0.75], b: [0.48, 0, 0.75], a: [0.60, 0, 0.75] },
     modules: [
-      { id: 'cargo', name: 'Cargo', price: 0, color: '#d9a13b', info: 'Five cargo sections, 576 SCU - comes with the ship' },
+      { id: 'cargo', name: 'Cargo', price: 0, color: '#d9a13b', info: 'Cargo section - comes with the ship (576 SCU in all)' },
     ],
   },
   {
