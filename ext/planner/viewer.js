@@ -409,29 +409,47 @@ window.HxViewer = !window.THREE ? null : (() => {
     clashes();
   }
 
-  // Do modules run into each other? Each module's outline (a little smaller than its box, as the models aren't
-  // solid blocks) against the others': the ones that overlap are tinted red, and the planner is told which.
+  // Do modules run into each other? Not their outer boxes (a Bio-dome pair's box covers the gap between its domes),
+  // but their shapes: points of each module's surface are put in a grid of about 2 m cells, and two modules whose
+  // surfaces share cells run into each other. Those are tinted red, and the planner is told which.
   const CLASH = new THREE.Color(0x8a1010);
+  const v3 = new THREE.Vector3();
+  function cellsOf(objs, cell) {
+    const set = new Set();
+    objs.forEach((o) => o.traverse((n) => {
+      if (!n.isMesh || !n.geometry || !n.geometry.attributes.position) return;
+      const pos = n.geometry.attributes.position;
+      const step = Math.max(1, Math.floor(pos.count / 6000)); // enough points to cover the surface
+      n.updateMatrixWorld(true);
+      for (let i = 0; i < pos.count; i += step) {
+        v3.fromBufferAttribute(pos, i).applyMatrix4(n.matrixWorld);
+        set.add(`${Math.floor(v3.x / cell)},${Math.floor(v3.y / cell)},${Math.floor(v3.z / cell)}`);
+      }
+    }));
+    return set;
+  }
   function clashes() {
     if (!pods || !current) return;
     root.updateMatrixWorld(true);
+    const k = size.z / (current.ship.length || size.z);
+    const cell = 2 * k; // about 2 m
     const bySlot = new Map();
     pods.children.forEach((o) => {
       const sl = o.userData.slot;
       // the Landing Bay hangs under the spine and is made to join the pods beside it (RSI): not checked
       if (!sl || (current.layout[sl.id] === 'landing')) return;
-      const b = new THREE.Box3().setFromObject(o);
-      const sz = new THREE.Vector3(); b.getSize(sz);
-      b.expandByVector(sz.multiplyScalar(-0.08)); // 8 % in from each side
-      if (!bySlot.has(sl.id)) bySlot.set(sl.id, { slot: sl, boxes: [], objs: [] });
-      bySlot.get(sl.id).boxes.push(b);
+      if (!bySlot.has(sl.id)) bySlot.set(sl.id, { slot: sl, objs: [] });
       bySlot.get(sl.id).objs.push(o);
     });
     const list = [...bySlot.values()];
+    list.forEach((x) => { x.cells = cellsOf(x.objs, cell); });
     const found = [];
     for (let i = 0; i < list.length; i += 1) {
       for (let j = i + 1; j < list.length; j += 1) {
-        if (list[i].boxes.some((a) => list[j].boxes.some((b) => a.intersectsBox(b)))) found.push([list[i].slot, list[j].slot]);
+        let shared = 0;
+        const [a, b] = list[i].cells.size < list[j].cells.size ? [list[i].cells, list[j].cells] : [list[j].cells, list[i].cells];
+        for (const c of a) { if (b.has(c)) { shared += 1; if (shared >= 4) break; } }
+        if (shared >= 4) found.push([list[i].slot, list[j].slot]); // a few touching cells is just modules side by side
       }
     }
     const hit = new Set(found.flat().map((x) => x.id));

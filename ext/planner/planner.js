@@ -21,7 +21,7 @@ const SHIPS = [
     ],
     pairs: true, // a slot = a pair of pods (port + starboard)
     modules: [
-      { id: 'biodome', fit: { turn: 90, across: 120, along: 25 }, img: W + 'd/da/Endeavor_Module_-_Bio-dome.png', name: 'Bio-dome', price: 100, color: '#5fbf5a', max: 2, apart: true, info: 'Agriculture - a pair of big domes; two pairs at most, fore and aft (they crowd each other out side by side)' },
+      { id: 'biodome', fit: { turn: 90, across: 76, along: 36 }, img: W + 'd/da/Endeavor_Module_-_Bio-dome.png', name: 'Bio-dome', price: 100, color: '#5fbf5a', max: 2, apart: true, info: 'Agriculture - a pair of big domes; two pairs at most, fore and aft (they crowd each other out side by side)' },
       { id: 'fuel', fit: { across: 60, along: 21, tilt: 12 }, img: W + 'f/fd/Endeavor_Module_-_Fuel.png', name: 'Fuel', price: 35, color: '#d9a13b', info: 'Extra fuel for long missions' },
       { id: 'research', fit: { turn: 90, across: 90, along: 21 }, img: W + 'f/f8/Endeavor_Module_-_Research.png', name: 'Research', price: 45, color: '#4fa3e0', info: 'Biology, microscopy, zero-g experiments' },
       { id: 'science', fit: { across: 90, along: 21 }, img: W + '0/03/Endeavor_Module_-_Science.png', name: 'Science', price: 45, color: '#7b8cf0', info: 'Data analysis, computers, data banks' },
