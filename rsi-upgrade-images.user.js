@@ -1661,7 +1661,7 @@
       box.className = 'hx-ccu hx-ccu-to';
       document.body.appendChild(box);
       ccuF.open = true; ccuF.more = false; // a new Ship Upgrade window: all ships shown, the filters folded away (MORE FILTERS)
-      ['click', 'mousedown', 'pointerdown'].forEach((t) => box.addEventListener(t, (e) => e.stopPropagation()));
+      HX_KEEP_EVENTS.forEach((t) => box.addEventListener(t, (e) => e.stopPropagation(), { passive: true }));
     }
     ccuPlace(box, list, ccuF.open);
     ccuSeed();
@@ -1978,7 +1978,7 @@
       box.className = 'hx-ccu hx-ccu-from';
       document.body.appendChild(box);
       ccuF.fromOpen = true;
-      ['click', 'mousedown', 'pointerdown'].forEach((t) => box.addEventListener(t, (e) => e.stopPropagation()));
+      HX_KEEP_EVENTS.forEach((t) => box.addEventListener(t, (e) => e.stopPropagation(), { passive: true }));
     }
     ccuPlace(box, list, ccuF.fromOpen);
     ccuSeed();
@@ -2114,6 +2114,9 @@
     b.classList.toggle('on', isOn());
   }
   // Over the To list, from below its sort bar to the bottom of the screen; RSI's own layout is left as it is
+  // Touches and clicks on our lists stay with them: RSI closes its list on a touch or click outside it, and on a phone
+  // a swipe to scroll (touchstart/touchend) counted as one - the list closed instead of scrolling
+  const HX_KEEP_EVENTS = ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchmove', 'touchend'];
   function ccuPlace(box, list, open) {
     if (!box) return;
     if (!list || !open) { box.style.display = 'none'; return; }
