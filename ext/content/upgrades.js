@@ -2114,6 +2114,18 @@
     b.classList.toggle('on', isOn());
   }
   // Over the To list, from below its sort bar to the bottom of the screen; RSI's own layout is left as it is
+  // RSI on a phone: a tap on the search box under From/To opens the list (see the style above) - and there the
+  // keyboard is ready in its search box, since that is what the tap was for
+  document.addEventListener('click', (e) => {
+    if (!e.isTrusted || !e.target.closest || !e.target.closest('.ShipSelectorMobile .ShipSearch-search-field')) return;
+    const t0 = Date.now();
+    const look = () => {
+      const i = document.querySelector('.SidePanel-content .ShipList input[type="search"]:not([disabled])');
+      if (i) { i.focus(); return; }
+      if (Date.now() - t0 < 1500) setTimeout(look, 60);
+    };
+    setTimeout(look, 0);
+  }, true);
   // Touches and clicks on our lists stay with them: RSI closes its list on a touch or click outside it, and on a phone
   // a swipe to scroll (touchstart/touchend) counted as one - the list closed instead of scrolling
   const HX_KEEP_EVENTS = ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchmove', 'touchend'];
@@ -2342,6 +2354,9 @@
     .hx-ccu-wide { max-width: 96vw !important; width: 96vw !important; }
     .hx-ccu-intro { display: none !important; }
     .hx-ccu-room .ReactVirtualized__Grid__innerScrollContainer { max-width: none !important; }
+    /* RSI on a phone: its search box under From/To is a disabled field, which swallows the tap - only a tap beside it
+       (on "Sort by") opened the list. Taps go through it to what opens the list */
+    .ShipSelectorMobile .ShipSearch input[disabled] { pointer-events: none; }
     body.hx-ccu-rsi-filter > .hx-ccu { display: none !important; }
     .hx-ccu { position: fixed; z-index: 2147483000; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; padding: 10px 12px; background: #9ca3a9;
       color: #fff; font-size: 13px; line-height: 1.4; box-shadow: 0 6px 24px rgba(0, 0, 0, .45); border-radius: 0 0 14px 14px; }
