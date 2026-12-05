@@ -1450,6 +1450,33 @@
     const v = row.textContent.replace(/\s+/g, ' ').match(/\$\s*([\d,]+(?:\.\d+)?)/);
     if (n && v) { ccuFrom = { name: n.textContent.trim(), value: parseFloat(v[1].replace(/,/g, '')) }; ccuNotOffered.clear(); setTimeout(ccuRender, 300); }
   }, true);
+  // Your store credit (from the Billing page, read at most every 2 minutes). It has its VAT paid already: an
+  // upgrade paid with it costs the bare difference, no VAT on top.
+  const CREDIT_KEY = 'hx-store-credit1';
+  let ccuCredit;
+  function creditNow() {
+    if (ccuCredit !== undefined) return ccuCredit;
+    ccuCredit = null;
+    let c = null;
+    try { c = JSON.parse(localStorage.getItem(CREDIT_KEY) || 'null'); } catch { /* ignore */ }
+    if (c && Date.now() - c.t < 2 * 60 * 1000) { ccuCredit = c.v; return ccuCredit; }
+    (async () => {
+      const doc = new DOMParser().parseFromString(await (await pageFetch(`${location.origin}/en/account/billing`, { credentials: 'include' })).text(), 'text/html');
+      const line = [...doc.querySelectorAll('.credit-line')].find((l) => /store\s*credit/i.test(l.textContent));
+      const m = line && (line.querySelector('em') || line).textContent.match(/\$\s*([\d,]+(?:\.\d+)?)/);
+      if (!m) return;
+      ccuCredit = parseFloat(m[1].replace(/,/g, ''));
+      try { localStorage.setItem(CREDIT_KEY, JSON.stringify({ t: Date.now(), v: ccuCredit })); } catch { /* full */ }
+      ccuRender();
+    })().catch(() => {});
+    return ccuCredit;
+  }
+  // "· store credit pays it" when your credit covers an upgrade of this price (before VAT)
+  function creditCovers(diff) { const cr = creditNow(); return cr != null && diff > 0 && cr + 0.005 >= diff; }
+  function creditLine() {
+    const cr = creditNow();
+    return cr == null ? '' : `Your store credit: $${cr.toFixed(2)} (VAT already paid - an upgrade paid with it costs no more than the difference) · ✓ = your credit pays it`;
+  }
   let ccuVat = null;
   function vatNow() {
     if (ccuVat === null) { ccuVat = 0; ccuValues().then((v) => { ccuVat = (v && v.vat) || 0; ccuRender(); }).catch(() => {}); }
@@ -1731,6 +1758,7 @@
       res.appendChild(f);
     }
     const fonts = ccuFonts();
+    if (creditLine()) { const cl = document.createElement('div'); cl.className = 'hx-ccu-note hx-ccu-credit'; cl.textContent = creditLine(); res.insertBefore(cl, res.firstChild); }
     box.appendChild(res); // (first: the count line shows even if a card fails)
     hits.forEach((s) => { try {
       const c = ccuCard(s, fonts, ccuPlan(s), () => ccuPick(s.name), `Pick ${s.name} as the ship to upgrade to`);
@@ -1912,7 +1940,7 @@
     if (fonts.text) { kinds.style.fontFamily = fonts.text; by.style.fontFamily = fonts.text; val.style.fontFamily = fonts.text; }
     if (plan) {
       const pb = document.createElement('div');
-      pb.className = 'hx-ccu-plan' + (plan.dim ? ' dim' : '');
+      pb.className = 'hx-ccu-plan' + (plan.dim ? ' dim' : '') + (plan.credit ? ' credit' : '');
       pb.textContent = plan.text;
       pb.title = plan.title || '';
       r.appendChild(pb);
@@ -1982,11 +2010,12 @@
       ? `${q ? `${ships.length} of ${mine.size} ships in your hangar matching "${q}"` : `${ships.length} ships in your hangar`} (all of them - also those RSI doesn't let you upgrade) · click one to pick it · the picture opens full size`
       : 'Your ships are read on the hangar page - open My Hangar once, then come back here';
     box.appendChild(head);
+    if (creditLine()) { const cl = document.createElement('div'); cl.className = 'hx-ccu-note hx-ccu-credit'; cl.textContent = creditLine(); box.appendChild(cl); }
     const fonts = ccuFonts();
     ships.forEach((s) => {
       const isSel = ccuFrom && shipKey(ccuFrom.name) === s.key;
       const no = !!ccuFromOK && !ccuFromOK.has(s.key) && !ccuFromOK.has(shipKey(s.name)); // (your name for it, or RSI's)
-      const tp = ccuTarget && s.msrp != null ? (() => { const v = vatNow(); const d = ccuTarget.value - dollars(s.msrp); return { text: `Upgrade to ${ccuTarget.name}: $${d.toFixed(2)} + VAT${v ? ` ($${(d * (1 + v / 100)).toFixed(2)})` : ''}${ccuTarget.estimate || s.estimate ? ' (estimate)' : ''}` }; })() : null;
+      const tp = ccuTarget && s.msrp != null ? (() => { const v = vatNow(); const d = ccuTarget.value - dollars(s.msrp); const paid = creditCovers(d); return { text: `${paid ? '✓ ' : ''}Upgrade to ${ccuTarget.name}: $${d.toFixed(2)} + VAT${v ? ` ($${(d * (1 + v / 100)).toFixed(2)})` : ''}${ccuTarget.estimate || s.estimate ? ' (estimate)' : ''}${paid ? ` · store credit: $${d.toFixed(2)}` : ''}`, credit: paid }; })() : null;
       const plan = tp || isSel ? tp || { text: ccuFrom.planOnly === 'cant' ? 'Picked - to plan with (RSI can\'t upgrade it) · click again to undo' : ccuFrom.planOnly ? 'Picked here - not in RSI\'s window · click again to undo' : 'Picked - click again to undo', sel: true }
         : no ? { text: 'RSI can\'t upgrade this one', dim: true, noFade: true, title: 'Not in RSI\'s From list - click it anyway to see what upgrades would cost' } : null;
       // (RSI can't upgrade it and no value is known anywhere: $0 - it has none to upgrade with)
@@ -2051,9 +2080,10 @@
     if (!ccuFrom || s.msrp == null) return null; // (a wiki value says so under the price: "Ship value (wiki)")
     const to = dollars(s.msrp), diff = to - ccuFrom.value, v = vatNow();
     if (diff <= 0) return { text: `Not an upgrade from ${ccuFrom.name}`, dim: true };
-    if (ccuFrom.planOnly) return { text: `From ${ccuFrom.name} (planning): ${ccuUpPrice(s)}`, dim: false, title: ccuFrom.planOnly === 'cant' ? `${ccuFrom.name} can't be upgraded at RSI` : `${ccuFrom.name} isn't picked in RSI's window yet` };
-    return { text: `Upgrade from ${ccuFrom.name}: ${ccuUpPrice(s)}${s.estimate ? ' (estimate)' : ''}`,
-      title: `$${to.toFixed(2)} - $${ccuFrom.value.toFixed(2)} = $${diff.toFixed(2)}${v ? ` + ${v}% VAT` : ''}` };
+    if (ccuFrom.planOnly) return { text: `${creditCovers(diff) ? '✓ ' : ''}From ${ccuFrom.name} (planning): ${ccuUpPrice(s)}`, dim: false, credit: creditCovers(diff), title: ccuFrom.planOnly === 'cant' ? `${ccuFrom.name} can't be upgraded at RSI` : `${ccuFrom.name} isn't picked in RSI's window yet` };
+    const paid = creditCovers(diff);
+    return { text: `${paid ? '✓ ' : ''}Upgrade from ${ccuFrom.name}: ${ccuUpPrice(s)}${s.estimate ? ' (estimate)' : ''}${paid ? ` · store credit: $${diff.toFixed(2)}` : ''}`, credit: paid,
+      title: `$${to.toFixed(2)} - $${ccuFrom.value.toFixed(2)} = $${diff.toFixed(2)}${v ? ` + ${v}% VAT` : ''}${paid ? ` - with your store credit ($${creditNow().toFixed(2)}): $${diff.toFixed(2)}, its VAT is paid already` : ''}` };
   }
   // Our "MORE FILTERS" button: a copy of RSI's own FILTER button, beside it
   function ccuButton(bar, key, label) {
@@ -2315,6 +2345,8 @@
     .hx-ccu-plan { position: absolute; right: 10px; top: 8px; z-index: 6; padding: 2px 8px; border-radius: 3px; background: rgba(20, 26, 31, .85);
       color: #ffd34d; font-size: 12px; font-weight: 700; pointer-events: none; }
     .hx-ccu-plan.dim { color: #c9d1d7; font-weight: 400; }
+    .hx-ccu-plan.credit { color: #7dff9a; }
+    .hx-ccu-credit { color: #0f5c2a; font-weight: 700; }
     .hx-ccu .hx-ccu-dim { opacity: .55; filter: grayscale(.7); }
     .hx-ccu-card .hx-ccu-pic { position: relative; }
     .hx-ccu-gone { position: absolute; left: 0; right: 0; bottom: 14px; padding: 4px 0; text-align: center; pointer-events: none;
