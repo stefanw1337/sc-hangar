@@ -303,17 +303,18 @@ window.HxViewer = !window.THREE ? null : (() => {
     glbs.set(file, p);
     return p;
   }
-  // The Landing Bay's passage (RSI's art): a corridor out of the top of its aft end, straight back to the middle of
-  // the next module, and a lift shaft there up into the spine - walk (or wheel a stretcher) from the hangar to the
-  // lift and up to the module above. In metres: d = { w, h (the corridor), length (how far back), lift (the shaft) }
-  function ducts(d, top, aft, slot) {
+  // The Landing Bay's passage (RSI's art): a corridor out of its aft end at the hangar's floor, straight back, and a
+  // lift shaft at its end up into the spine - walk (or wheel a stretcher) from the hangar to the lift and up to the
+  // module above. In metres: d = { w, h (the corridor), length (how far back), lift (the shaft) }; floor: the bay's
+  // underside, aft: its aft end
+  function ducts(d, floor, aft, slot) {
     const g = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color: 0x59616a, metalness: 0.65, roughness: 0.4 });
     const w = d.w || 8, h = d.h || 7, len = d.length || 22, lift = d.lift || 7;
-    const yc = top - h / 2 - 0.5; // just under the bay's top edge
+    const yc = floor + 1 + h / 2; // on the hangar's floor
     const add = (geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.userData.own = true; g.add(m); };
     add(new THREE.BoxGeometry(w, h, len + 2), 0, yc, aft + len / 2 - 1); // the corridor (a little into the bay)
-    add(new THREE.BoxGeometry(lift, -yc + h / 2, lift), 0, (yc - h / 2) / 2, aft + len); // the lift, up to the spine
+    add(new THREE.BoxGeometry(lift, -yc + h / 2, lift), 0, (yc - h / 2) / 2, aft + len - lift / 2); // the lift, up to the spine
     g.userData.slot = slot;
     return g;
   }
@@ -406,7 +407,7 @@ window.HxViewer = !window.THREE ? null : (() => {
         wrap.position.set(0, under ? -(fit.hang || 0.12) * (size.y / 2 / k) - height / 2 : 0, z);
         wrap.userData.slot = s;
         pods.add(wrap);
-        if (fit.ducts) pods.add(ducts(fit.ducts, wrap.position.y + height / 2, z + (fit.along || 65) / 2, s));
+        if (fit.ducts) pods.add(ducts(fit.ducts, wrap.position.y - height / 2, z + (fit.along || 65) / 2, s));
         return;
       }
       // or one side of it (…-half.glb, the starboard pod): put on both sides, mirrored for port
