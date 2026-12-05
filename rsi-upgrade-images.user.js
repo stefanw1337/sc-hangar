@@ -2170,7 +2170,11 @@
     }
     const drawer = rsiFilterOpen();
     document.body.classList.toggle('hx-ccu-rsi-filter', drawer);
-    ccuHold(!drawer && [...boxes].some((b) => b.style.display !== 'none'));
+    // (typing in a search box: not held - on a phone the window scrolls the box into view and makes room for the
+    // keyboard, and holding it in place there closed the keyboard before it came up)
+    const ae = document.activeElement;
+    const typing = !!(ae && (ae.isContentEditable || /^(input|textarea|select)$/i.test(ae.tagName)) && !/^(button|checkbox|radio)$/i.test(ae.type || ''));
+    ccuHold(!drawer && !typing && [...boxes].some((b) => b.style.display !== 'none'));
     ccuPlace(document.querySelector('body > .hx-ccu.hx-ccu-to'), toList(), ccuF.open);
     ccuPlace(document.querySelector('body > .hx-ccu.hx-ccu-from'), fromList(), ccuF.fromOpen);
     ccuTopButtons();
