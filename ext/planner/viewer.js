@@ -324,7 +324,10 @@ window.HxViewer = !window.THREE ? null : (() => {
     o.position.sub(c); // centred
     // the point of the model that goes on the spine (fit.anchor: [across, up] as fractions of its outline), e.g. the
     // telescope's U clamp, which sits off to one side under its dish
-    if (fit.anchor) { o.position.x -= (fit.anchor[0] - 0.5) * sz.x; o.position.y -= (fit.anchor[1] - 0.5) * sz.y; }
+    if (fit.anchor) {
+      o.position.x -= (fit.anchor[0] - 0.5) * sz.x; o.position.y -= (fit.anchor[1] - 0.5) * sz.y;
+      if (fit.anchor[2] != null) o.position.z -= (fit.anchor[2] - 0.5) * sz.z; // (along the ship: [across, up, along])
+    }
     // as big as the module may be across the ship, but no longer along it than its positions allow
     // a missing floor (Tripo made the Landing Bay's floor only half as long as the hangar): a plate the full length
     if (fit.floor) {

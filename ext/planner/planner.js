@@ -44,7 +44,7 @@ const SHIPS = [
       { id: 'medical', fit: { turn: 180, across: 100, along: 44 }, img: W + '3/3c/Endeavor_Module_-_Medical_Bay.png', name: 'Medical Bay', price: 75, color: '#e2575f', max: 1, size: 2, info: 'Hospital with operating theatres - takes two positions' },
       { id: 'service', fit: { turn: 90, across: 80, along: 20 }, img: W + '2/20/Endeavor_Module_-_Service_Equipment_%26_Crew.png', name: 'Service', price: 25, color: '#a58d6c', info: 'Extra crew facilities' },
       { id: 'supercollider', fit: { turn: -90, across: 110, along: 44 }, img: W + 'b/bc/Endeavor_Module_-_Super-collider.png', name: 'Supercollider', price: 125, color: '#c05fd0', max: 1, size: 2, info: 'Overclocking labs - takes two positions' },
-      { id: 'telescope', fit: { across: 110, along: 30, anchor: [0.25, 0.2] }, img: W + '3/3d/Endeavor_Module_-_Telescope_Array.png', name: 'Telescope Array', price: 125, color: '#35d0c8', max: 1, info: 'Mobile stellar observatory' },
+      { id: 'telescope', fit: { turn: 90, across: 30, along: 37, anchor: [0.5, 0.2, 0.75] }, img: W + '3/3d/Endeavor_Module_-_Telescope_Array.png', name: 'Telescope Array', price: 125, color: '#35d0c8', max: 1, info: 'Mobile stellar observatory' },
     ],
     presets: [
       { name: 'Discovery-class', price: 425, layout: { a: 'service', b: 'research', c: 'science' } },
