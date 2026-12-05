@@ -305,21 +305,22 @@ window.HxViewer = !window.THREE ? null : (() => {
   }
   // The Landing Bay's passage (RSI's art): a lift at its aft end from the hangar's floor up to a hall just under its
   // top, the hall straight back, and a lift at the hall's end up into the spine - walk (or wheel a stretcher) from
-  // the hangar to the module above. In metres: d = { w, h (the hall), length (how far back), lift (the shafts) };
+  // the hangar to the module above - along one side, clear of the hangar's opening. In metres: d = { w, h (the hall),
+  // length (how far back), lift (the shafts), side (from the middle) };
   // top and floor: the bay's top and underside, aft: its aft end
   function ducts(d, top, floor, aft, slot) {
     const g = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color: 0x59616a, metalness: 0.65, roughness: 0.4 });
-    const w = d.w || 7, h = d.h || 6, len = d.length || 24, lift = d.lift || 7;
+    const w = d.w || 7, h = d.h || 6, len = d.length || 24, lift = d.lift || 7, x = d.side || 0; // (side: off the middle, where ships go in and out)
     const hallTop = top - 1, hallLow = hallTop - h;
     const add = (sx, sy, sz, x, y, z) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
       m.position.set(x, y, z); m.userData.own = true; g.add(m);
     };
     const low = floor + 1;
-    add(lift, hallTop - low, lift, 0, (hallTop + low) / 2, aft + lift / 2); // the lift up from the hangar's floor
-    add(w, h, len, 0, hallLow + h / 2, aft + len / 2); // the hall
-    add(lift, -hallLow, lift, 0, hallLow / 2, aft + len - lift / 2); // the lift up into the spine
+    add(lift, hallTop - low, lift, x, (hallTop + low) / 2, aft + lift / 2); // the lift up from the hangar's floor
+    add(w, h, len, x, hallLow + h / 2, aft + len / 2); // the hall
+    add(lift, -hallLow, lift, x, hallLow / 2, aft + len - lift / 2); // the lift up into the spine
     g.userData.slot = slot;
     return g;
   }
