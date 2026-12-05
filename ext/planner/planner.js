@@ -72,12 +72,15 @@ const SHIPS = [
     about: 'A front and a rear module bay. The Dropship module only fits the front.',
     slots: [{ id: 'r', label: 'Rear', x: 300 }, { id: 'f', label: 'Front', x: 560 }],
     modules: [
-      { id: 'cargo', name: 'Cargo', price: null, color: '#d9a13b', info: 'Cargo with a lift - 38 SCU front, 36 SCU rear' },
-      { id: 'ordnance', name: 'Torpedo Bay', price: null, color: '#e2575f', info: 'Torpedoes: 4 in the front bay, 2 in the rear (called Ordnance module in the game)' },
+      { id: 'cargo', name: 'Cargo', price: 30, color: '#d9a13b', info: 'Cargo with a lift - 38 SCU front, 36 SCU rear' },
+      { id: 'ordnance', name: 'Torpedo Bay', prices: { f: 75, r: 25 }, color: '#e2575f', info: 'Torpedoes: 4 in the front bay, 2 in the rear (called Ordnance module in the game)' },
       { id: 'personnel', name: 'Living Space', price: null, color: '#a58d6c', info: 'Living quarters - front and rear versions (not in the game yet)' },
       { id: 'dropship', name: 'Dropship', price: null, color: '#4fa3e0', only: ['f'], info: 'Seats for twelve troopers - front bay only (not in the game yet)' },
     ],
-    note: 'The modules\' own pledge prices are not known here.',
+    presets: [
+      { name: 'Retaliator Bomber', price: 275, layout: { f: 'ordnance', r: 'ordnance' } },
+    ],
+    note: 'Ready-made: the Retaliator Bomber ($275) has both torpedo bays. Front torpedo bay $75, cargo modules $30 each; the rear torpedo bay ($25) is worked out from the Bomber price. Living Space and Dropship have no known price.',
   },
   {
     id: 'apollo', name: 'RSI Apollo Triage', hull: 260, hullNote: 'hull', draw: 'apollo',
@@ -186,6 +189,8 @@ function placed(lay = layout) { // each module once, with the slots it takes (a 
   }
   return out;
 }
+// a module's price in a position (some cost differently front and rear)
+function priceAt(m, slotId) { return m.prices ? (m.prices[slotId] ?? null) : m.price; }
 function count(id) { return placed().filter((p) => p.m.id === id).length; }
 function canPut(m, slotId) {
   if (m.only && !m.only.includes(slotId)) return 'not in this bay';
@@ -268,10 +273,10 @@ function drawSlots(svg) {
     t.textContent = m ? m.name : '+';
     if (!m) t.setAttribute('class', 'plus');
     const sm = el('text', { x: sx + w / 2, y: m ? mid + 18 : mid + 30, class: 'small' }, g);
-    sm.textContent = m ? (m.price == null ? '' : money(m.price)) : s.label;
+    sm.textContent = m ? (priceAt(m, s.id) == null ? '' : money(priceAt(m, s.id))) : s.label;
     if (ship.pairs) { // the same module on the starboard pod
       const t2 = el('text', { x: sx + w / 2, y: 280 + 50 + (m ? -2 : 9), class: m ? '' : 'plus' }, g); t2.textContent = m ? m.name : '+';
-      const sm2 = el('text', { x: sx + w / 2, y: 280 + 50 + (m ? 18 : 30), class: 'small' }, g); sm2.textContent = m ? (m.price == null ? '' : money(m.price)) : s.label;
+      const sm2 = el('text', { x: sx + w / 2, y: 280 + 50 + (m ? 18 : 30), class: 'small' }, g); sm2.textContent = m ? (priceAt(m, s.id) == null ? '' : money(priceAt(m, s.id))) : s.label;
     }
     g.addEventListener('click', () => openPicker(s, g));
     g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPicker(s, g); } });
@@ -295,7 +300,8 @@ function openPicker(slot, anchor) {
     const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = m ? m.color : 'transparent'; sw.style.border = m ? '' : '1px dashed #5a7484';
     const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = m ? m.name : 'Empty';
     const sm = document.createElement('small'); sm.textContent = why || (m ? m.info || '' : 'No module here'); nm.appendChild(sm);
-    const pr = document.createElement('span'); pr.className = 'pr'; pr.textContent = m ? (m.price == null ? 'price ?' : m.price === 0 ? 'included' : money(m.price)) : '';
+    const pr = document.createElement('span'); pr.className = 'pr'; const pv = m && priceAt(m, slot.id);
+    pr.textContent = m ? (pv == null ? 'price ?' : pv === 0 ? 'included' : money(pv)) : '';
     if (m && m.img) { // RSI's picture of the module
       const im = document.createElement('img'); im.className = 'thumb'; im.src = m.img; im.alt = ''; im.loading = 'lazy';
       im.addEventListener('error', () => im.remove());
@@ -320,7 +326,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePicke
 function total(lay = layout) {
   const parts = placed(lay);
   let sum = ship.hull || 0, unknown = ship.hull == null;
-  parts.forEach((p) => { if (p.m.price == null) unknown = true; else sum += p.m.price; });
+  parts.forEach((p) => { const v = priceAt(p.m, p.slots[0]); if (v == null) unknown = true; else sum += v; });
   return { sum, unknown, parts };
 }
 function renderPrices() {
@@ -336,7 +342,11 @@ function renderPrices() {
   row(`${ship.name} - ${ship.hullNote || 'hull'}`, ship.hull === 0 && ship.id === '600i' ? '' : money(ship.hull));
   const { sum, unknown, parts } = total();
   if (!parts.length) row('No modules yet - click a position on the ship', '', null, 'empty');
-  parts.forEach((p) => row(p.m.name + (p.slots.length > 1 ? ' (2 positions)' : ''), p.m.price === 0 ? 'included' : money(p.m.price), p.m.color));
+  parts.forEach((p) => {
+    const v = priceAt(p.m, p.slots[0]);
+    const where = p.m.prices ? ` (${(ship.slots.find((x) => x.id === p.slots[0]) || {}).label || ''})` : '';
+    row(p.m.name + where + (p.slots.length > 1 ? ' (2 positions)' : ''), v === 0 ? 'included' : money(v), p.m.color);
+  });
   row('Total', unknown && !sum ? '–' : money(sum) + (unknown ? ' + ?' : ''), null, 'total');
   // a ready-made set with the same modules: what it cost, and what that saves
   const deal = $('deal'); deal.textContent = '';
