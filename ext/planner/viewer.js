@@ -15,8 +15,8 @@ window.HxViewer = !window.THREE ? null : (() => {
   let size = new THREE.Vector3(1, 1, 1);
   let radius = 1;
   let view = 'top';
-  const LOOKS = { hologram: { name: 'Hologram' }, silver: { name: 'Silver' }, gunmetal: { name: 'Gunmetal' } };
-  let look = 'hologram';
+  const LOOKS = { silver: { name: 'Silver' }, gunmetal: { name: 'Gunmetal' }, hologram: { name: 'Hologram' } };
+  let look = 'silver';
   const orbit = { theta: -2.3, phi: 1.05, dist: 3 };
   let current = null; // { ship, layout, onSlot, modOf }
   let marks = []; // { slot, el, pos: Vector3, pair }

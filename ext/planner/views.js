@@ -14,7 +14,7 @@
     btn.textContent = names[i][1];
     btn.title = `Look: ${names[i][1]} - click for ${names[(i + 1) % names.length][1]}`;
   };
-  if (saved.look) HxViewer.setLook(saved.look);
+  HxViewer.setLook(saved.look || 'silver'); // silver unless chosen otherwise (closest to the ships' standard finish)
   showLook();
   document.querySelectorAll('.hx-views button[data-view]').forEach((b) => {
     b.addEventListener('click', () => { HxViewer.setView(b.dataset.view); saved.view = b.dataset.view; keep(); });
