@@ -312,6 +312,12 @@ window.HxViewer = !window.THREE ? null : (() => {
       plate.position.y = -sz.y / 2 + t / 2;
       wrap.add(plate);
     }
+    // fit.size: [across, height, along] in metres, each on its own - for a model whose proportions are off (the
+    // Landing Bay: RSI gives 30 m wide, 65 m long, 10 m tall). Otherwise the same scale every way.
+    if (fit.size) {
+      wrap.scale.set(fit.size[0] / sz.x, fit.size[1] / sz.y, fit.size[2] / sz.z);
+      return { wrap, height: fit.size[1] };
+    }
     const want = under ? (fit.along || 65) / sz.z : Math.min((fit.across || 90) / sz.x, (fit.along || 1e9) / sz.z);
     wrap.scale.setScalar(want);
     return { wrap, height: sz.y * want };
