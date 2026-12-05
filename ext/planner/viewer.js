@@ -303,22 +303,27 @@ window.HxViewer = !window.THREE ? null : (() => {
     glbs.set(file, p);
     return p;
   }
-  // The Landing Bay's passage (RSI's art): a hall out of its aft end at the hangar's floor, straight back, and a lift
-  // at the hall's end up into the spine - walk (or wheel a stretcher) from the hangar to the module above. Along one
-  // side, clear of the hangar's opening. In metres: d = { w, h (the hall), length (how far back), lift (the shaft),
-  // side (from the middle) }; floor: the bay's underside, aft: its aft end, liftAt: the middle of the next position
-  function ducts(d, floor, aft, liftAt, slot) {
+  // The Landing Bay's passage (RSI's art): a tube from the top of its aft end, at one side (the hangar is open fore
+  // and aft - ships fly through), curving a little in toward the middle as it runs back, then up into the ship
+  // itself - not into a module, so it fits whatever module is above. In metres: d = { side (from the middle, where it
+  // leaves the bay), inward (how far it curves in), length (how far back), r }; top: the bay's top, aft: its aft end
+  function ducts(d, top, aft, slot) {
     const g = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color: 0x59616a, metalness: 0.65, roughness: 0.4 });
-    const w = d.w || 7, lift = d.lift || 7, h = d.h || 6, x = d.side || 0;
-    const len = (liftAt != null ? liftAt - aft : (d.length || 22)) + lift / 2; // (liftAt: where the lift stands, along the ship)
-    const add = (sx, sy, sz, px, py, pz) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
-      m.position.set(px, py, pz); m.userData.own = true; g.add(m);
-    };
-    const low = floor + 1;
-    add(w, h, len - lift, x, low + h / 2, aft + (len - lift) / 2); // the hall
-    add(lift, -low, lift, x, low / 2, aft + len - lift / 2); // the lift, from the floor up into the spine
+    const r = d.r || 3, x0 = d.side || 0, len = d.length || 30;
+    const x1 = x0 - Math.sign(x0) * (d.inward || 8), y = top - r;
+    const path = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x0, y, aft - r * 2), new THREE.Vector3(x0, y, aft + len * 0.3),
+      new THREE.Vector3((x0 + x1) / 2, y, aft + len * 0.7), new THREE.Vector3(x1, y, aft + len),
+    ]);
+    const add = (m) => { m.userData.own = true; g.add(m); };
+    add(new THREE.Mesh(new THREE.TubeGeometry(path, 32, r, 16, false), mat));
+    const elbow = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat);
+    elbow.position.set(x1, y, aft + len);
+    add(elbow);
+    const up = new THREE.Mesh(new THREE.CylinderGeometry(r, r, -y, 16), mat);
+    up.position.set(x1, y / 2, aft + len);
+    add(up);
     g.userData.slot = slot;
     return g;
   }
@@ -411,14 +416,7 @@ window.HxViewer = !window.THREE ? null : (() => {
         wrap.position.set(0, under ? -(fit.hang || 0.12) * (size.y / 2 / k) - height / 2 : 0, z);
         wrap.userData.slot = s;
         pods.add(wrap);
-        if (fit.ducts) {
-          // the lift goes up under the middle of the next position aft of the hangar - whatever module is there
-          const aftEnd = z + (fit.along || 65) / 2;
-          const next = ship.slots.map((sl) => (ship.marks[sl.id] || []).filter(Array.isArray)[0])
-            .filter(Boolean).map((mk) => -size.z / 2 / k + mk[0] * size.z / k)
-            .filter((zz) => zz > aftEnd + 2).sort((a, b) => a - b)[0];
-          pods.add(ducts(fit.ducts, wrap.position.y - height / 2, aftEnd, next, s));
-        }
+        if (fit.ducts) pods.add(ducts(fit.ducts, wrap.position.y + height / 2, z + (fit.along || 65) / 2, s));
         return;
       }
       // or one side of it (…-half.glb, the starboard pod): put on both sides, mirrored for port
