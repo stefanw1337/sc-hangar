@@ -303,6 +303,15 @@ window.HxViewer = !window.THREE ? null : (() => {
     // telescope's U clamp, which sits off to one side under its dish
     if (fit.anchor) { o.position.x -= (fit.anchor[0] - 0.5) * sz.x; o.position.y -= (fit.anchor[1] - 0.5) * sz.y; }
     // as big as the module may be across the ship, but no longer along it than its positions allow
+    // a missing floor (Tripo made the Landing Bay's floor only half as long as the hangar): a plate the full length
+    if (fit.floor) {
+      const t = sz.y * 0.035;
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(sz.x * fit.floor, t, sz.z * 0.98),
+        new THREE.MeshStandardMaterial({ color: 0x3c434a, metalness: 0.6, roughness: 0.45 }));
+      plate.userData.own = true;
+      plate.position.y = -sz.y / 2 + t / 2;
+      wrap.add(plate);
+    }
     const want = under ? (fit.along || 65) / sz.z : Math.min((fit.across || 90) / sz.x, (fit.along || 1e9) / sz.z);
     wrap.scale.setScalar(want);
     return { wrap, height: sz.y * want };
