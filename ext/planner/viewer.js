@@ -303,6 +303,26 @@ window.HxViewer = !window.THREE ? null : (() => {
     glbs.set(file, p);
     return p;
   }
+  // The Landing Bay's tubes (RSI's art): from the top of its aft end, back along the ship and up into the spine -
+  // the way between the hangar and the ship. In metres: d = { across, length, r }; top: the bay's top, aft: its aft end
+  function ducts(d, top, aft, slot) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: 0x59616a, metalness: 0.65, roughness: 0.4 });
+    const r = d.r || 1.6, len = d.length || 10, y = top - r * 1.4;
+    [-1, 1].forEach((side) => {
+      const x = side * (d.across || 6);
+      const run = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len + r, 16), mat);
+      run.rotation.x = Math.PI / 2;
+      run.position.set(x, y, aft - r * 2 + len / 2);
+      const rise = new THREE.Mesh(new THREE.CylinderGeometry(r, r, -y + r, 16), mat);
+      rise.position.set(x, y / 2, aft - r * 2 + len);
+      const elbow = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat);
+      elbow.position.set(x, y, aft - r * 2 + len);
+      [run, rise, elbow].forEach((o) => { o.userData.own = true; g.add(o); });
+    });
+    g.userData.slot = slot;
+    return g;
+  }
   function placeModel(src, fit, under) {
     const o = src.clone(true);
     // Tripo-made models: matte. A bit of metal sheen, so they sit with RSI's hull in the studio light
@@ -392,6 +412,7 @@ window.HxViewer = !window.THREE ? null : (() => {
         wrap.position.set(0, under ? -(fit.hang || 0.12) * (size.y / 2 / k) - height / 2 : 0, z);
         wrap.userData.slot = s;
         pods.add(wrap);
+        if (fit.ducts) pods.add(ducts(fit.ducts, wrap.position.y + height / 2, z + (fit.along || 65) / 2, s));
         return;
       }
       // or one side of it (…-half.glb, the starboard pod): put on both sides, mirrored for port
