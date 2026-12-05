@@ -303,23 +303,24 @@ window.HxViewer = !window.THREE ? null : (() => {
     glbs.set(file, p);
     return p;
   }
-  // The Landing Bay's tubes (RSI's art): from the top of its aft end, back along the ship and up into the spine -
-  // the way between the hangar and the ship. In metres: d = { across, length, r, drop }; top: the bay's top, aft: its aft end
+  // The Landing Bay's passage (RSI's art): one tube from one side of its aft end, back and in to the middle of the
+  // next module, then up into the spine - the way between the hangar and the ship. In metres:
+  // d = { across (where it leaves the bay, from the middle), length (how far back), r, drop (below the bay's top) }
   function ducts(d, top, aft, slot) {
     const g = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color: 0x59616a, metalness: 0.65, roughness: 0.4 });
-    const r = d.r || 1.6, len = d.length || 10, y = top - (d.drop || r * 1.4); // (drop: how far below the bay's top)
-    [-1, 1].forEach((side) => {
-      const x = side * (d.across || 6);
-      const run = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len + r, 16), mat);
-      run.rotation.x = Math.PI / 2;
-      run.position.set(x, y, aft - r * 2 + len / 2);
-      const rise = new THREE.Mesh(new THREE.CylinderGeometry(r, r, -y + r, 16), mat);
-      rise.position.set(x, y / 2, aft - r * 2 + len);
-      const elbow = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat);
-      elbow.position.set(x, y, aft - r * 2 + len);
-      [run, rise, elbow].forEach((o) => { o.userData.own = true; g.add(o); });
-    });
+    const r = d.r || 3, y = top - (d.drop || r * 1.4);
+    const from = new THREE.Vector3(d.across || 8, y, aft - r * 1.5);
+    const to = new THREE.Vector3(0, y, aft + (d.length || 20));
+    const tube = (a, b) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 20), mat);
+      m.position.copy(a).add(b).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+      return m;
+    };
+    const elbow = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), mat);
+    elbow.position.copy(to);
+    [tube(from, to), tube(to, new THREE.Vector3(0, 0, to.z)), elbow].forEach((o) => { o.userData.own = true; g.add(o); });
     g.userData.slot = slot;
     return g;
   }
