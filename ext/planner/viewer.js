@@ -303,24 +303,17 @@ window.HxViewer = !window.THREE ? null : (() => {
     glbs.set(file, p);
     return p;
   }
-  // The Landing Bay's passage (RSI's art): one tube from one side of its aft end, back and in to the middle of the
-  // next module, then up into the spine - the way between the hangar and the ship. In metres:
-  // d = { across (where it leaves the bay, from the middle), length (how far back), r, drop (below the bay's top) }
+  // The Landing Bay's passage (RSI's art): a corridor out of the top of its aft end, straight back to the middle of
+  // the next module, and a lift shaft there up into the spine - walk (or wheel a stretcher) from the hangar to the
+  // lift and up to the module above. In metres: d = { w, h (the corridor), length (how far back), lift (the shaft) }
   function ducts(d, top, aft, slot) {
     const g = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color: 0x59616a, metalness: 0.65, roughness: 0.4 });
-    const r = d.r || 3, y = top - (d.drop || r * 1.4);
-    const from = new THREE.Vector3(d.across || 8, y, aft - r * 1.5);
-    const to = new THREE.Vector3(0, y, aft + (d.length || 20));
-    const tube = (a, b) => {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 20), mat);
-      m.position.copy(a).add(b).multiplyScalar(0.5);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-      return m;
-    };
-    const elbow = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), mat);
-    elbow.position.copy(to);
-    [tube(from, to), tube(to, new THREE.Vector3(0, 0, to.z)), elbow].forEach((o) => { o.userData.own = true; g.add(o); });
+    const w = d.w || 8, h = d.h || 7, len = d.length || 22, lift = d.lift || 7;
+    const yc = top - h / 2 - 0.5; // just under the bay's top edge
+    const add = (geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.userData.own = true; g.add(m); };
+    add(new THREE.BoxGeometry(w, h, len + 2), 0, yc, aft + len / 2 - 1); // the corridor (a little into the bay)
+    add(new THREE.BoxGeometry(lift, -yc + h / 2, lift), 0, (yc - h / 2) / 2, aft + len); // the lift, up to the spine
     g.userData.slot = slot;
     return g;
   }
