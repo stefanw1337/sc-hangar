@@ -5,6 +5,21 @@
 // Pictures of the Endeavor's modules (RSI's renders, as the Star Citizen Wiki shows them)
 const W = 'https://media.starcitizen.tools/';
 
+// Pictures of the ships from above, in their standard paint (taken in the game; from the Star Citizen Wiki):
+// box = where the ship is in the picture (left, top, right, bottom as fractions); flip = bow on the right;
+// white = white background (made transparent, so it shows dark like the others)
+const PHOTOS = {
+  endeavor: { url: W + 'f/fd/IAE2951-day9-misc-endeavor-holo-top.jpg', box: [0.015, 0.2, 0.988, 0.711], flip: true },
+  galaxy: { url: W + '7/7a/Galaxy_3D_Concept_-_Above.png', box: [0.025, 0.081, 0.956, 0.915] },
+  retaliator: { url: W + 'e/ed/Retaliator_in_space_-_Above.jpg', box: [0.063, 0.033, 0.938, 0.963] },
+  apollo: { url: W + 'b/bf/Apollo_Triage_3D_model_-_Above.png', box: [0.165, 0.022, 0.838, 0.978], flip: true, white: true },
+  'apollo-medivac': { url: W + 'f/f8/Apollo_Medivac_3D_model_-_Above.png', box: [0.165, 0.022, 0.838, 0.978], flip: true, white: true },
+  caterpillar: { url: W + '3/3a/Caterpillar_in_space_-_Above.jpg', box: [0.035, 0.156, 0.979, 0.767] },
+  redeemer: { url: W + 'e/ed/Redeemer_in_space_-_Above.jpg', box: [0.027, 0.119, 0.971, 0.885] },
+  carrack: { url: W + '7/73/Carrack_in_space_-_Above.jpg', box: [0.079, 0.052, 0.96, 0.944] },
+  '600i': { url: W + '6/63/600i_Explorer_in_space_-_Above.jpg', box: [0.025, 0.022, 0.988, 0.978] },
+};
+
 // ----- The ships -----
 // Each ship: its hull (drawn in a 1000 x 420 box, bow to the right), its slots, and its modules.
 // A slot sits in a row ("rows": slots side by side along the ship); a module of size 2 takes two neighbouring slots.
@@ -65,8 +80,20 @@ const SHIPS = [
     note: 'The modules\' own pledge prices are not known here.',
   },
   {
-    id: 'apollo', name: 'RSI Apollo', hull: 260, hullNote: 'Triage', draw: 'apollo',
+    id: 'apollo', name: 'RSI Apollo Triage', hull: 260, hullNote: 'hull', draw: 'apollo',
     model: '/media/mwpjvt8oedqexr/source/RSI-Apollo-Triage.ctm',
+    marks: { l: [0.55, -0.7, 0], r: [0.55, 0.7, 0] },
+    about: 'A left and a right medical module. Every Apollo comes with all of them (two of each tier) - swapping costs nothing.',
+    slots: [{ id: 'l', label: 'Left', x: 420, side: 'port' }, { id: 'r', label: 'Right', x: 420, side: 'starboard' }],
+    modules: [
+      { id: 't1', name: 'Tier 1 Medbay', price: 0, color: '#e2575f', info: '1 Tier 1 bed' },
+      { id: 't2', name: 'Tier 2 Medbay', price: 0, color: '#d9a13b', info: '2 Tier 2 beds' },
+      { id: 't3', name: 'Tier 3 Medbay', price: 0, color: '#5fbf5a', info: '3 Tier 3 beds' },
+    ],
+  },
+  {
+    id: 'apollo-medivac', name: 'RSI Apollo Medivac', hull: 290, hullNote: 'hull', draw: 'apollo',
+    model: '/media/w29tifhncoqi9r/source/RSI-Apollo-Medivac.ctm',
     marks: { l: [0.55, -0.7, 0], r: [0.55, 0.7, 0] },
     about: 'A left and a right medical module. Every Apollo comes with all of them (two of each tier) - swapping costs nothing.',
     slots: [{ id: 'l', label: 'Left', x: 420, side: 'port' }, { id: 'r', label: 'Right', x: 420, side: 'starboard' }],
@@ -408,6 +435,67 @@ function showClash(pairs) {
   document.querySelectorAll('#slotbar button[data-slot]').forEach((b) => b.classList.toggle('clash', ids.has(b.dataset.slot)));
 }
 
+// ----- The photo view: the ship's picture from above, the positions on it where they are on the 3D ship -----
+const FLIP_KEY = 'hx-planner-flip1';
+function flipped() { try { return !!JSON.parse(localStorage.getItem(FLIP_KEY) || '{}')[ship.id]; } catch { return false; } }
+let photoView = false;
+function renderPhoto() {
+  const box = $('photo');
+  const ph = PHOTOS[ship.id];
+  box.textContent = '';
+  if (!ph) return false;
+  const img = document.createElement('img');
+  img.alt = `${ship.name} from above`;
+  img.src = ph.url;
+  img.className = 'hx-photo-img' + (ph.white ? ' white' : '');
+  const bowRight = !!ph.flip !== flipped();
+  if (bowRight) img.style.transform = 'scaleX(-1)'; // bow to the left, as everywhere in the planner
+  const marks = document.createElement('div');
+  marks.className = 'hx-marks';
+  const credit = document.createElement('small');
+  credit.className = 'hx-photo-credit';
+  credit.textContent = 'Picture: Star Citizen Wiki';
+  box.append(img, marks, credit);
+  const place = () => {
+    const bw = box.clientWidth, bh = box.clientHeight;
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    if (!iw || !bw) return;
+    const k = Math.min(bw / iw, bh / ih);
+    const dw = iw * k, dh = ih * k, ox = (bw - dw) / 2, oy = (bh - dh) / 2;
+    let [x0, y0, x1, y1] = ph.box;
+    if (bowRight) [x0, x1] = [1 - x1, 1 - x0];
+    marks.textContent = '';
+    const names = window.HxViewer ? HxViewer.names : false;
+    ship.slots.forEach((s, si) => {
+      const m = mod(layout[s.id]);
+      if (m && m.size === 2 && ship.slots[si - 1] && layout[ship.slots[si - 1].id] === m.id) return;
+      const w = ship.marks && ship.marks[s.id];
+      if (!w) return;
+      let list = Array.isArray(w[0]) ? w : [w];
+      if (m && m.size === 2) { const n = ship.slots[si + 1]; const w2 = n && layout[n.id] === m.id && ship.marks[n.id]; if (w2) { const l2 = Array.isArray(w2[0]) ? w2 : [w2]; list = list.map((p, i) => p.map((v, j) => (v + (l2[i] || p)[j]) / 2)); } }
+      list.forEach(([u, v]) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'mark' + (m ? ' filled' : '') + (m && !names ? ' dot' : '');
+        if (m) el.style.setProperty('--c', m.color);
+        const b = document.createElement('b'); b.textContent = m ? (names ? m.name : '') : '+'; el.appendChild(b);
+        el.title = `${s.label} position${m ? `: ${m.name}` : ''} - click to choose`;
+        const x = ox + dw * (x0 + u * (x1 - x0));
+        const y = oy + dh * ((y0 + y1) / 2 + v * (y1 - y0) / 2);
+        el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+        el.addEventListener('click', (e) => { e.stopPropagation(); openPicker(s, el); });
+        marks.appendChild(el);
+      });
+    });
+  };
+  img.addEventListener('load', place);
+  if (img.complete) place();
+  if (!renderPhoto.ro && typeof ResizeObserver === 'function') { renderPhoto.ro = new ResizeObserver(() => renderPhoto.place && renderPhoto.place()); renderPhoto.ro.observe(box); }
+  renderPhoto.place = place;
+  return true;
+}
+window.hxPhoto = (on) => { photoView = on; render(); }; // the Photo view button
+
 // The model to show: the 600i Explorer has its own
 function modelOf() {
   const picked = Object.values(layout).find((id) => ship.models && ship.models[id]);
@@ -420,16 +508,23 @@ function render() {
   drawHull(svg); drawSlots(svg);
   renderSlotbar();
   if (viewerOk === null) viewerOk = !!(window.HxViewer && window.THREE && HxViewer.init($('stage')));
-  if (viewerOk) {
+  const hasPhoto = renderPhoto();
+  const showPhoto = (ok3d) => { // the picture when asked for, or when there's no 3D ship (else the drawing)
+    const p = hasPhoto && (photoView || !ok3d);
+    $('photo').hidden = !p;
+    $('stage').hidden = p || !ok3d;
+    svg.hidden = p || ok3d;
+  };
+  if (viewerOk && photoView && hasPhoto) showPhoto(true);
+  else if (viewerOk) {
     const shownFor = ship.id;
     $('stage').classList.add('loading');
     HxViewer.show({ ship, layout, model: modelOf(), modOf: mod, onSlot: (s, el) => openPicker(s, el), onClash: showClash }).then((ok) => {
       if (shownFor !== ship.id) return;
       $('stage').classList.remove('loading');
-      $('stage').hidden = !ok;
-      svg.hidden = ok;
+      if (!photoView) showPhoto(ok);
     });
-  } else { $('stage').hidden = true; svg.hidden = false; }
+  } else showPhoto(false);
   document.querySelector('.sub').textContent = ship.about;
   renderTabs(); renderPresets(); renderPrices(); renderBuilds();
   document.title = `${ship.name} - Ship planner`;

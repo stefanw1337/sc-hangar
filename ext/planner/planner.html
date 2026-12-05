@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="planner.css">
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="hx-white-out" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -3 -3 -3 0 8.8"/></filter></svg>
   <header>
     <h1>Ship planner</h1>
     <p class="sub"></p>
@@ -16,12 +17,14 @@
         <button type="button" data-view="top" title="From above. Drag the ship to turn it, scroll to zoom">Top</button>
         <button type="button" data-view="side">Side</button>
         <button type="button" data-view="front">Front</button>
+        <button type="button" id="photoBtn" title="The ship's picture from above, in its standard paint">Photo</button>
         <span class="sep"></span>
         <button type="button" id="names">Names</button>
         <button type="button" id="look" title="Look of the ship">Silver</button>
         <button type="button" id="flip" title="If the ship points the wrong way: turn it round">&#8644;</button>
       </div>
       <div id="stage" class="hx-stage"></div>
+      <div id="photo" class="hx-stage hx-photo" hidden></div>
       <svg id="ship" viewBox="0 0 1000 420" role="img" aria-label="The ship seen from above, with its module positions" hidden></svg>
       <div id="slotbar" class="slotbar"></div>
       <div id="picker" class="picker" hidden></div>
