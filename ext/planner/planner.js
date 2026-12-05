@@ -110,11 +110,13 @@ const SHIPS = [
   {
     id: 'carrack', name: 'Anvil Carrack', hull: 600, draw: 'galaxy',
     model: 'https://media.robertsspaceindustries.com/5d19z1ni409r5/source.ctm',
-    about: 'The cargo hold is made of modules. Only the cargo modules exist so far; others are meant to follow.',
-    slots: [{ id: 'm', label: 'Cargo modules', x: 400 }],
-    marks: { m: [0.62, 0, -0.2] },
+    about: 'Three module bays along the hull, a pod on each side. They come with cargo modules (456 SCU in all); fuel pods can go there instead.',
+    slots: [{ id: 'c', label: 'Fore', x: 300 }, { id: 'b', label: 'Middle', x: 420 }, { id: 'a', label: 'Aft', x: 540 }],
+    pairs: true,
+    marks: { c: [[0.56, -0.55, -0.1], [0.56, 0.55, -0.1]], b: [[0.66, -0.55, -0.1], [0.66, 0.55, -0.1]], a: [[0.76, -0.55, -0.1], [0.76, 0.55, -0.1]] },
     modules: [
-      { id: 'cargo', name: 'Cargo', price: 0, color: '#d9a13b', info: '456 SCU - comes with the ship' },
+      { id: 'cargo', name: 'Cargo', price: 0, color: '#d9a13b', info: 'Cargo module pair - the Carrack comes with three (456 SCU)' },
+      { id: 'fuel', name: 'Fuel pod', price: null, color: '#4fa3e0', info: 'Extra fuel instead of cargo' },
     ],
   },
   {

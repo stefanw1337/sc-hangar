@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "SC Hangar Ship Planner",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Plan the modules of Star Citizen's modular ships (Endeavor, Galaxy, Retaliator, Apollo, Aurora Mk II, Caterpillar, Redeemer, Carrack, 600i) on RSI's own 3D model of the ship, and see what the layout costs.",
   "browser_specific_settings": {
     "gecko": {

@@ -172,10 +172,13 @@ window.HxViewer = !window.THREE ? null : (() => {
       if (my !== token) return false;
       if (mesh) root.remove(mesh);
       mesh = new THREE.Mesh(g, LOOKS[look].mat || holoMat);
+      // the ship's middle and size from where nearly all of it is (a few far-off loose bits in some of RSI's models
+      // would otherwise push the ship to one side and shrink it in the picture)
+      const box = shipBox(g);
       const c = new THREE.Vector3();
-      g.boundingBox.getCenter(c);
+      box.getCenter(c);
       mesh.position.copy(c).multiplyScalar(-1);
-      g.boundingBox.getSize(size);
+      box.getSize(size);
       radius = size.length() / 2;
       root.add(mesh);
       shownUrl = urlOf(path);
@@ -191,6 +194,23 @@ window.HxViewer = !window.THREE ? null : (() => {
       clear();
       return false;
     }
+  }
+  function shipBox(g) {
+    const pos = g.attributes.position;
+    const step = Math.max(1, Math.floor(pos.count / 20000));
+    const ax = [[], [], []];
+    for (let i = 0; i < pos.count; i += step) { ax[0].push(pos.getX(i)); ax[1].push(pos.getY(i)); ax[2].push(pos.getZ(i)); }
+    const lo = [], hi = [];
+    ax.forEach((a, k) => { a.sort((x, y) => x - y); lo[k] = a[Math.floor(a.length * 0.002)]; hi[k] = a[Math.ceil(a.length * 0.998) - 1]; });
+    // keep the full outline unless it is far bigger than where the ship is (then it holds loose far-off bits)
+    const full = g.boundingBox;
+    const b = full.clone();
+    ['x', 'y', 'z'].forEach((n, k) => {
+      const span = hi[k] - lo[k];
+      if (full.min[n] < lo[k] - span * 0.15) b.min[n] = lo[k];
+      if (full.max[n] > hi[k] + span * 0.15) b.max[n] = hi[k];
+    });
+    return b;
   }
   function clear() { if (mesh) { root.remove(mesh); mesh = null; } shownUrl = null; marksEl.textContent = ''; marks = []; buildPods(); }
   function orient() {
@@ -484,7 +504,9 @@ window.HxViewer = !window.THREE ? null : (() => {
   };
   // The nearest distance at which the whole ship (and its pods) fits the picture, seen from this direction
   function fitDir(dir, up) {
-    const box3 = new THREE.Box3().setFromObject(root);
+    // the ship's own outline (without far-off loose bits) and the modules on it
+    const box3 = new THREE.Box3(size.clone().multiplyScalar(-0.5), size.clone().multiplyScalar(0.5));
+    if (pods) { root.updateMatrixWorld(true); pods.children.forEach((o) => box3.union(new THREE.Box3().setFromObject(o))); }
     const corners = [];
     [box3.min.x, box3.max.x].forEach((x) => [box3.min.y, box3.max.y].forEach((y) => [box3.min.z, box3.max.z].forEach((z) => corners.push(new THREE.Vector3(x, y, z)))));
     const c = new THREE.Vector3();
