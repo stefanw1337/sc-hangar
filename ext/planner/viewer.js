@@ -401,7 +401,7 @@ window.HxViewer = !window.THREE ? null : (() => {
         done.add(m.id);
         if (next && layout[next.id] === m.id) { u = (u + ship.marks[next.id][0][0]) / 2; len = 46; }
       }
-      const z = -size.z / 2 / k + u * size.z / k; // metres along the ship
+      const z = -size.z / 2 / k + u * size.z / k + ((m.fit && m.fit.back) || 0); // metres along the ship (fit.back: moved aft)
       const col = m.color;
       const under = m.id === 'landing';
       const fit = m.fit || {};
