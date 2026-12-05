@@ -304,11 +304,11 @@ window.HxViewer = !window.THREE ? null : (() => {
     return p;
   }
   // The Landing Bay's tubes (RSI's art): from the top of its aft end, back along the ship and up into the spine -
-  // the way between the hangar and the ship. In metres: d = { across, length, r }; top: the bay's top, aft: its aft end
+  // the way between the hangar and the ship. In metres: d = { across, length, r, drop }; top: the bay's top, aft: its aft end
   function ducts(d, top, aft, slot) {
     const g = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color: 0x59616a, metalness: 0.65, roughness: 0.4 });
-    const r = d.r || 1.6, len = d.length || 10, y = top - r * 1.4;
+    const r = d.r || 1.6, len = d.length || 10, y = top - (d.drop || r * 1.4); // (drop: how far below the bay's top)
     [-1, 1].forEach((side) => {
       const x = side * (d.across || 6);
       const run = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len + r, 16), mat);
