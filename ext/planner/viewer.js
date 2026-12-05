@@ -17,6 +17,7 @@ window.HxViewer = !window.THREE ? null : (() => {
   let view = 'top';
   const LOOKS = { silver: { name: 'Silver' }, gunmetal: { name: 'Gunmetal' }, hologram: { name: 'Hologram' } };
   let look = 'silver';
+  let names = false; // module names on the ship (off: coloured dots)
   const orbit = { theta: -2.3, phi: 1.05, dist: 3 };
   let current = null; // { ship, layout, onSlot, modOf }
   let marks = []; // { slot, el, pos: Vector3, pair }
@@ -252,7 +253,7 @@ window.HxViewer = !window.THREE ? null : (() => {
         }
       }
       if (m && m.id === 'landing' && ship.pods) list = [[list[0][0], 0, -1]]; // one hangar under the spine: one name
-      if (m && ship.pods) return; // drawn on the ship: click the module itself (no name label over it)
+      if (m && ship.pods && !names) return; // drawn on the ship: click the module itself (its name only when names are on)
       list.forEach((p, i) => {
         if (!p || p.length < 3) return;
         const el = document.createElement('button');
@@ -260,7 +261,9 @@ window.HxViewer = !window.THREE ? null : (() => {
         el.className = 'mark' + (m ? ' filled' : '');
         if (m) el.style.setProperty('--c', m.color);
         const a = document.createElement('b');
-        a.textContent = m ? m.name : '+';
+        // a chosen module: a dot in its colour, or its name when names are switched on
+        a.textContent = m ? (names ? m.name : '') : '+';
+        if (m && !names) el.classList.add('dot');
         el.appendChild(a);
         el.title = `${s.label} position${m ? `: ${m.name}` : ''} - click to choose`;
         el.addEventListener('click', (e) => { e.stopPropagation(); onSlot(s, el); });
@@ -677,5 +680,7 @@ window.HxViewer = !window.THREE ? null : (() => {
     return tex;
   }
 
-  return { init, show, setView, flip, setLook, looks: Object.keys(LOOKS).map((k) => [k, LOOKS[k].name]), refresh: buildMarks, get view() { return view; }, get look() { return look; } };
+  function setNames(on) { names = !!on; buildMarks(); }
+
+  return { init, show, setView, flip, setLook, setNames, get names() { return names; }, looks: Object.keys(LOOKS).map((k) => [k, LOOKS[k].name]), refresh: buildMarks, get view() { return view; }, get look() { return look; } };
 })();

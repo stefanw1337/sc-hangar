@@ -26,4 +26,10 @@
     saved.look = HxViewer.look; keep(); showLook();
   });
   document.getElementById('flip').addEventListener('click', () => HxViewer.flip());
+  // module names on the ship: off unless switched on
+  const nb = document.getElementById('names');
+  const showNames = () => { nb.classList.toggle('on', HxViewer.names); nb.title = HxViewer.names ? 'Hide module names on the ship' : 'Show module names on the ship'; };
+  HxViewer.setNames(!!saved.names);
+  showNames();
+  nb.addEventListener('click', () => { HxViewer.setNames(!HxViewer.names); saved.names = HxViewer.names; keep(); showNames(); });
 })();

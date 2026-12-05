@@ -112,7 +112,7 @@ const SHIPS = [
     model: 'https://media.robertsspaceindustries.com/5d19z1ni409r5/source.ctm',
     about: 'Three module bays in a row under the hull. They come with cargo modules (456 SCU in all); fuel pods can go there instead.',
     slots: [{ id: 'c', label: 'Fore', x: 300 }, { id: 'b', label: 'Middle', x: 420 }, { id: 'a', label: 'Aft', x: 540 }],
-    marks: { c: [0.42, 0, -0.55], b: [0.49, 0, -0.55], a: [0.56, 0, -0.55] },
+    marks: { c: [0.42, 0, -0.95], b: [0.49, 0, -0.95], a: [0.56, 0, -0.95] },
     modules: [
       { id: 'cargo', name: 'Cargo', price: 0, color: '#d9a13b', info: 'Cargo module - the Carrack comes with three (456 SCU in all)' },
       { id: 'fuel', name: 'Fuel pod', price: null, color: '#4fa3e0', info: 'Extra fuel instead of cargo' },
