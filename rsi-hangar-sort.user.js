@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.44.2
+// @version      1.44.3
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -346,6 +346,31 @@
 
   // Every pledge in your hangar with what is inside it, read from the hangar pages (at most every 15 minutes):
   // [{ name, items: [names] }]. Paints that came inside a pack count as yours.
+  // ----- Has the hangar changed since the saved list was read? -----
+  // Compared: how many hangar pages there are, and which pledges (number and name) are on the first and the last
+  // page. Buying, buying back, melting, gifting or applying an upgrade changes at least one of them.
+  const HANGAR_SIG_KEY = 'hx-hangar-sig1';
+  async function hangarSig() {
+    const read = async (p) => new DOMParser().parseFromString(
+      await (await pageFetch(`${location.origin}/en/account/pledges?page=${p}`, { credentials: 'include' })).text(), 'text/html');
+    const ids = (d) => [...d.querySelectorAll('ul.list-items > li')].map((li) => `${(li.querySelector('input.js-pledge-id') || {}).value || ''}:${
+      ((li.querySelector('.title-col h3') || {}).textContent || '').replace(/\s+/g, ' ').trim()}`).join(',');
+    const d1 = await read(1);
+    if (!d1.querySelector('ul.list-items')) return null; // not signed in
+    const last = Math.max(1, ...[...d1.querySelectorAll('.pager a[href*="page="]')].map((a) => Number((a.getAttribute('href').match(/page=(\d+)/) || [])[1]) || 1));
+    return `${last}|${ids(d1)}|${last > 1 ? ids(await read(last)) : ''}`;
+  }
+  // The hangar's state now (checked at most every 15 seconds); null when it couldn't be read
+  async function hangarNow() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(HANGAR_SIG_KEY) || 'null'); } catch { /* ignore */ }
+    if (s && Date.now() - s.t < 15 * 1000) return s.sig;
+    try {
+      const sig = await hangarSig();
+      if (sig) localStorage.setItem(HANGAR_SIG_KEY, JSON.stringify({ t: Date.now(), sig }));
+      return sig;
+    } catch { return null; }
+  }
   const HANGAR_KEY = 'hx-hangar-items3'; // 2: with the ships in each pledge; 3: upgraded pledges marked (title = current name)
   let hangarList = null;
   let hangarLoading = false;
@@ -354,7 +379,10 @@
     hangarLoading = true;
     let c = null;
     try { c = JSON.parse(localStorage.getItem(HANGAR_KEY) || 'null'); } catch { /* ignore */ }
-    if (c && c.list) { hangarList = c.list; if (c.v === 2 && Date.now() - c.t < 15 * 60 * 1000) { hangarLoading = false; return; } } // (v2: without name reservations - read again once)
+    if (c && c.list) hangarList = c.list;
+    // (read again when the hangar has changed - or, when that can't be told, after 15 minutes; v2: without name reservations)
+    const now = await hangarNow();
+    if (c && c.list && c.v === 2 && (now ? c.sig === now : Date.now() - c.t < 15 * 60 * 1000)) { hangarLoading = false; return; }
     const list = [];
     const seen = new Set();
     try {
@@ -389,7 +417,7 @@
         if (!added) break; // past the last page
       }
       hangarList = list;
-      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ v: 2, t: Date.now(), list })); } catch { /* full */ }
+      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ v: 2, t: Date.now(), list, sig: now })); } catch { /* full */ }
       console.info(`[hx-sort] read ${list.length} pledges from the hangar pages`);
     } catch (e) {
       console.warn('[hx-sort] could not read the hangar pages', e);

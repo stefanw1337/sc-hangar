@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Star Citizen Hangar Improvement",
-  "version": "1.0.14",
+  "version": "1.0.15",
   "description": "Better RSI hangar, Buy Back and store: card grids, sharp cached images, ship pictures for upgrades, Owned labels (faded if you own the ship in another edition), and New/Limited first across all store pages. Compatible with HangarXPLOR.",
   "browser_specific_settings": {
     "gecko": {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Store – Owned labels & New/Limited first
 // @namespace    stefanw1337
-// @version      1.10.3
+// @version      1.10.4
 // @description  Marks store items you already own with an "Owned" label, so you don't buy them twice,
 //               (a faded label when you have the ship with other insurance or paint),
 //               and shows "New" items first, then "Limited" ones - across ALL pages of a store category.
@@ -215,6 +215,71 @@
       loadOwned(); scan();
     } catch (e) { console.info('[hx-store] newest pledges not read', e && e.message); }
   }
+  const HANGAR_KEY = 'hx-hangar-items3';
+  // ----- Has the hangar changed since the saved list was read? -----
+  // Compared: how many hangar pages there are, and which pledges (number and name) are on the first and the last
+  // page. Buying, buying back, melting, gifting or applying an upgrade changes at least one of them.
+  const HANGAR_SIG_KEY = 'hx-hangar-sig1';
+  async function hangarSig() {
+    const read = async (p) => new DOMParser().parseFromString(
+      await (await pageFetch(`${location.origin}/en/account/pledges?page=${p}`, { credentials: 'include' })).text(), 'text/html');
+    const ids = (d) => [...d.querySelectorAll('ul.list-items > li')].map((li) => `${(li.querySelector('input.js-pledge-id') || {}).value || ''}:${
+      ((li.querySelector('.title-col h3') || {}).textContent || '').replace(/\s+/g, ' ').trim()}`).join(',');
+    const d1 = await read(1);
+    if (!d1.querySelector('ul.list-items')) return null; // not signed in
+    const last = Math.max(1, ...[...d1.querySelectorAll('.pager a[href*="page="]')].map((a) => Number((a.getAttribute('href').match(/page=(\d+)/) || [])[1]) || 1));
+    return `${last}|${ids(d1)}|${last > 1 ? ids(await read(last)) : ''}`;
+  }
+  // The hangar's state now (checked at most every 15 seconds); null when it couldn't be read
+  async function hangarNow() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(HANGAR_SIG_KEY) || 'null'); } catch { /* ignore */ }
+    if (s && Date.now() - s.t < 15 * 1000) return s.sig;
+    try {
+      const sig = await hangarSig();
+      if (sig) localStorage.setItem(HANGAR_SIG_KEY, JSON.stringify({ t: Date.now(), sig }));
+      return sig;
+    } catch { return null; }
+  }
+  // The saved list of every pledge in the hangar, read again when the hangar has changed (true: it was read again)
+  let hangarReading = null;
+  function ensureHangar() {
+    if (hangarReading) return hangarReading;
+    hangarReading = (async () => {
+      const now = await hangarNow();
+      let c = null;
+      try { c = JSON.parse(localStorage.getItem(HANGAR_KEY) || 'null'); } catch { /* ignore */ }
+      if (c && c.list && (now ? c.sig === now : Date.now() - c.t < 6 * 3600 * 1000)) return false;
+      const list = [];
+      const seen = new Set();
+      for (let page = 1; page <= 200; page++) {
+        const r = await pageFetch(`${location.origin}/en/account/pledges?page=${page}`, { credentials: 'include' });
+        const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+        let added = 0;
+        doc.querySelectorAll('ul.list-items > li').forEach((li) => {
+          const id = (li.querySelector('input.js-pledge-id') || {}).value || '';
+          if (id && seen.has(id)) return;
+          if (id) seen.add(id);
+          const name = ((li.querySelector('input.js-pledge-name') || {}).value || '').trim();
+          if (!name) return;
+          const items = [...li.querySelectorAll('.items .item .title')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+          const ships = [...li.querySelectorAll('.items .item')]
+            .filter((it) => /^(ship|vehicle)$/i.test(((it.querySelector('.kind') || {}).textContent || '').trim()))
+            .map((it) => ((it.querySelector('.title') || {}).textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+          const h3 = li.querySelector('.title-col h3');
+          const title = h3 ? h3.textContent.replace(/\s+/g, ' ').trim() : name;
+          const upgraded = !!li.querySelector('a.js-upgrade-log') || /base pledge\s*:/i.test((li.querySelector('.basic-infos') || {}).textContent || '');
+          const mv = ((li.querySelector(':scope > .row') || li).textContent || '').match(/melt\s*value\s*:?\s*\$\s*([\d,]+(?:\.\d+)?)/i);
+          list.push({ name, items, ships, title, upgraded, melt: mv ? parseFloat(mv[1].replace(/,/g, '')) : null });
+          added++;
+        });
+        if (!added) break; // past the last page
+      }
+      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ t: Date.now(), list, sig: now })); } catch { /* full */ }
+      return true;
+    })().catch(() => false).finally(() => { hangarReading = null; });
+    return hangarReading;
+  }
   const ownedFrom = new Map(); // name -> the pledge it is in (for the badge's tooltip)
   function hangarNames() {
     const out = [];
@@ -223,7 +288,8 @@
       const c = JSON.parse(localStorage.getItem('hx-hangar-items3') || 'null');
       let r = null;
       try { r = JSON.parse(localStorage.getItem(RECENT_KEY) || 'null'); } catch { /* ignore */ }
-      [...(c && c.list || []), ...(r && r.list || [])].map((p) => (p.upgraded ? { ...p, name: p.title || '' } : p)).forEach((p) => {
+      // (the newest pledges count only when read after the full list - read before it, they may be melted since)
+      [...(c && c.list || []), ...(r && r.list && !(c && c.t >= r.t) ? r.list : [])].map((p) => (p.upgraded ? { ...p, name: p.title || '' } : p)).forEach((p) => {
         // (an upgraded pledge counts by its current name, not the base pledge it once was)
         push(p.name, p);
         let parts = (p.name || '').split(/\s+[-–]\s+/);
@@ -241,6 +307,7 @@
     return out.filter((n) => n.length > 2);
   }
   function loadOwned() {
+    ownedFrom.clear();
     ownedPaints = new Map();
     ownedShips = new Set(); shipsKnown = false;
     // The hangar read in full (the hangar page reads every pledge, every 15 min): that is what you have now. The names
@@ -256,7 +323,8 @@
   }
   loadOwned();
   loadRecent();
-  window.addEventListener('storage', (e) => { if (e.key === 'hx-owned2' || e.key === 'hx-hangar-items3') { loadOwned(); scan(); } });
+  ensureHangar().then((changed) => { if (changed) { loadOwned(); rescan(); } });
+  window.addEventListener('storage', (e) => { if (e.key === 'hx-owned2' || e.key === 'hx-hangar-items3') { loadOwned(); rescan(); } });
 
   const style = document.createElement('style');
   style.textContent = `
@@ -357,6 +425,12 @@
   // (a name reservation neither: it comes with many packs - and its line has no picture of its own, so the label went
   // on the nearest one, a ship's)
   const NOT_WORTH = /\b(insurance|lti|hangar|hangars)\b|^\s*\d+\s*(months?|years?|mo)\b|\bname\s+reservation\b/i;
+  // The labels again from the start (the hangar has changed: something may not be yours any more)
+  function rescan() {
+    document.querySelectorAll('.hx-owned').forEach((b) => b.remove());
+    document.querySelectorAll('.hx-owned-host').forEach((h) => h.classList.remove('hx-owned-host'));
+    scan();
+  }
   function scan() {
     if (!owned.size) return;
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

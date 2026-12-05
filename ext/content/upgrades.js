@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar & Buy Back – Ship pictures for upgrades
 // @namespace    stefanw1337
-// @version      1.36.0
+// @version      1.36.1
 // @description  Ship upgrades (CCUs) only have RSI's grey "Default image". This shows the ship the upgrade goes TO instead,
 //               using the picture from RSI's own ship list. Works in the hangar and on the Buy Back page.
 //               Upgraded pledges in the hangar also get the picture of the ship they hold now, and (when
@@ -424,40 +424,76 @@
   };
   let owned = null; // Map: key -> the hangar pledge it is in
   let ownedLoading = false;
+  // ----- Has the hangar changed since the saved list was read? -----
+  // Compared: how many hangar pages there are, and which pledges (number and name) are on the first and the last
+  // page. Buying, buying back, melting, gifting or applying an upgrade changes at least one of them.
+  const HANGAR_SIG_KEY = 'hx-hangar-sig1';
+  async function hangarSig() {
+    const read = async (p) => new DOMParser().parseFromString(
+      await (await pageFetch(`${location.origin}/en/account/pledges?page=${p}`, { credentials: 'include' })).text(), 'text/html');
+    const ids = (d) => [...d.querySelectorAll('ul.list-items > li')].map((li) => `${(li.querySelector('input.js-pledge-id') || {}).value || ''}:${
+      ((li.querySelector('.title-col h3') || {}).textContent || '').replace(/\s+/g, ' ').trim()}`).join(',');
+    const d1 = await read(1);
+    if (!d1.querySelector('ul.list-items')) return null; // not signed in
+    const last = Math.max(1, ...[...d1.querySelectorAll('.pager a[href*="page="]')].map((a) => Number((a.getAttribute('href').match(/page=(\d+)/) || [])[1]) || 1));
+    return `${last}|${ids(d1)}|${last > 1 ? ids(await read(last)) : ''}`;
+  }
+  // The hangar's state now (checked at most every 15 seconds); null when it couldn't be read
+  async function hangarNow() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(HANGAR_SIG_KEY) || 'null'); } catch { /* ignore */ }
+    if (s && Date.now() - s.t < 15 * 1000) return s.sig;
+    try {
+      const sig = await hangarSig();
+      if (sig) localStorage.setItem(HANGAR_SIG_KEY, JSON.stringify({ t: Date.now(), sig }));
+      return sig;
+    } catch { return null; }
+  }
+  // The saved list of every pledge in the hangar, read again when the hangar has changed (true: it was read again)
+  let hangarReading = null;
+  function ensureHangar() {
+    if (hangarReading) return hangarReading;
+    hangarReading = (async () => {
+      const now = await hangarNow();
+      let c = null;
+      try { c = JSON.parse(localStorage.getItem(HANGAR_KEY) || 'null'); } catch { /* ignore */ }
+      if (c && c.list && (now ? c.sig === now : Date.now() - c.t < 6 * 3600 * 1000)) return false;
+      const list = [];
+      const seen = new Set();
+      for (let page = 1; page <= 200; page++) {
+        const r = await pageFetch(`${location.origin}/en/account/pledges?page=${page}`, { credentials: 'include' });
+        const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+        let added = 0;
+        doc.querySelectorAll('ul.list-items > li').forEach((li) => {
+          const id = (li.querySelector('input.js-pledge-id') || {}).value || '';
+          if (id && seen.has(id)) return;
+          if (id) seen.add(id);
+          const name = ((li.querySelector('input.js-pledge-name') || {}).value || '').trim();
+          if (!name) return;
+          const items = [...li.querySelectorAll('.items .item .title')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+          const ships = [...li.querySelectorAll('.items .item')]
+            .filter((it) => /^(ship|vehicle)$/i.test(((it.querySelector('.kind') || {}).textContent || '').trim()))
+            .map((it) => ((it.querySelector('.title') || {}).textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+          const h3 = li.querySelector('.title-col h3');
+          const title = h3 ? h3.textContent.replace(/\s+/g, ' ').trim() : name;
+          const upgraded = !!li.querySelector('a.js-upgrade-log') || /base pledge\s*:/i.test((li.querySelector('.basic-infos') || {}).textContent || '');
+          const mv = ((li.querySelector(':scope > .row') || li).textContent || '').match(/melt\s*value\s*:?\s*\$\s*([\d,]+(?:\.\d+)?)/i);
+          list.push({ name, items, ships, title, upgraded, melt: mv ? parseFloat(mv[1].replace(/,/g, '')) : null });
+          added++;
+        });
+        if (!added) break; // past the last page
+      }
+      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ t: Date.now(), list, sig: now })); } catch { /* full */ }
+      return true;
+    })().catch(() => false).finally(() => { hangarReading = null; });
+    return hangarReading;
+  }
   async function loadOwned() {
     if (ownedLoading) return;
     ownedLoading = true;
-    let list = null;
-    try { const c = JSON.parse(localStorage.getItem(HANGAR_KEY) || 'null'); if (c && c.list && Date.now() - c.t < 6 * 3600 * 1000) list = c.list; } catch { /* ignore */ }
-    if (!list) {
-      list = [];
-      const seen = new Set();
-      try {
-        for (let page = 1; page <= 60; page++) {
-          const r = await pageFetch(`${location.origin}/en/account/pledges?page=${page}&pagesize=50`, { credentials: 'include' });
-          const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
-          let added = 0;
-          doc.querySelectorAll('ul.list-items > li').forEach((li) => {
-            const id = (li.querySelector('input.js-pledge-id') || {}).value || '';
-            if (id && seen.has(id)) return;
-            if (id) seen.add(id);
-            const name = ((li.querySelector('input.js-pledge-name') || {}).value || '').trim();
-            if (!name) return;
-            const items = [...li.querySelectorAll('.items .item .title')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
-            const ships = [...li.querySelectorAll('.items .item')]
-              .filter((it) => /^(ship|vehicle)$/i.test(((it.querySelector('.kind') || {}).textContent || '').trim()))
-              .map((it) => ((it.querySelector('.title') || {}).textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
-            const h3 = li.querySelector('.title-col h3');
-            const title = h3 ? h3.textContent.replace(/\s+/g, ' ').trim() : name;
-            const upgraded = !!li.querySelector('a.js-upgrade-log') || /base pledge\s*:/i.test((li.querySelector('.basic-infos') || {}).textContent || '');
-            list.push({ name, items, ships, title, upgraded });
-            added++;
-          });
-          if (!added) break;
-        }
-        try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ t: Date.now(), list })); } catch { /* full */ }
-      } catch (e) { log('hangar not read', e); }
-    }
+    await ensureHangar();
+    let list = [];
+    try { const c = JSON.parse(localStorage.getItem(HANGAR_KEY) || 'null'); list = (c && c.list) || []; } catch { /* ignore */ }
     owned = new Map();
     // an upgraded pledge holds what it was upgraded to, not its base pledge (a Dragonfly upgraded to an Ursa)
     list.forEach((p) => [p.upgraded ? p.title : p.name, ...(p.items || []), ...(p.ships || [])].forEach((n) => { const k = ownKey(n); if (k && !owned.has(k)) owned.set(k, p.upgraded ? p.title : p.name); }));
@@ -1781,6 +1817,13 @@
     ccuRender();
   }
   setInterval(() => { if (document.querySelector('.ShipList')) ccuScans(); }, 1500);
+  // Opening the dialog: is the saved hangar list still right? (a ship bought, melted or bought back since)
+  let ccuChecked = false;
+  setInterval(() => {
+    const open = !!document.querySelector('.ShipList');
+    if (open && !ccuChecked) { ccuChecked = true; ensureHangar().then((changed) => { if (changed) ccuRender(); }); }
+    if (!open) ccuChecked = false;
+  }, 1500);
 
   // The ships in your hangar (every pledge, read on the hangar page), each once, with how many you have
   function hangarShips() {
