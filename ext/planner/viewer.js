@@ -303,22 +303,32 @@ window.HxViewer = !window.THREE ? null : (() => {
     glbs.set(file, p);
     return p;
   }
-  // The Landing Bay's passage (RSI's art): a lying L of square sections - a hall out of its aft end at the hangar's
-  // floor, at one side (the hangar is open fore and aft: ships fly through), straight back, and a lift at its end up
-  // into the ship itself - not into a module, so it fits whatever module is above. In metres: d = { side (from the
-  // middle), w, h (the hall), length (how far back, to the lift's far side), lift (the shaft) }; floor: the bay's
-  // underside, aft: its aft end
+  // The Landing Bay's passage (RSI's art): square sections at the hangar's floor - out of its aft end at one side
+  // (the hangar is open fore and aft: ships fly through), angled in toward the middle, then on back to a lift up into
+  // the ship itself - not into a module, so it fits whatever module is above. In metres: d = { side (from the middle,
+  // where it leaves the bay), w, h (the hall), path: [[in, back], ...] (its bends: how far in toward the middle and how
+  // far back from the aft end; the last one is the lift), lift (the shaft) }; floor: the bay's underside, aft: its aft end
   function ducts(d, floor, aft, slot) {
     const g = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color: 0x59616a, metalness: 0.65, roughness: 0.4 });
-    const w = d.w || 7, h = d.h || 6, len = d.length || 30, lift = d.lift || 8, x = d.side || 0;
-    const add = (sx, sy, sz, px, py, pz) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
-      m.position.set(px, py, pz); m.userData.own = true; g.add(m);
-    };
-    const low = floor + 1;
-    add(w, h, len - lift + 1, x, low + h / 2, aft + (len - lift - 1) / 2); // the hall (a little into the bay)
-    add(lift, -low, lift, x, low / 2, aft + len - lift / 2); // the lift, from the floor up into the ship
+    const w = d.w || 7, h = d.h || 6, lift = d.lift || 8, x0 = d.side || 0, sg = Math.sign(x0) || 1;
+    const y = floor + 1 + h / 2;
+    const pts = [[x0, aft - 1], ...(d.path || [[0, 30]]).map(([i, bk]) => [x0 - sg * i, aft + bk])];
+    const add = (m) => { m.userData.own = true; g.add(m); };
+    for (let n = 1; n < pts.length; n++) {
+      const [xa, za] = pts[n - 1], [xb, zb] = pts[n];
+      const len = Math.hypot(xb - xa, zb - za);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, len), mat);
+      m.position.set((xa + xb) / 2, y, (za + zb) / 2);
+      m.rotation.y = Math.atan2(xb - xa, zb - za);
+      add(m);
+      if (n < pts.length - 1) { const j = new THREE.Mesh(new THREE.BoxGeometry(w * 1.05, h, w * 1.05), mat); j.position.set(xb, y, zb); add(j); } // the bend
+    }
+    const [xl, zl] = pts[pts.length - 1];
+    const low = y - h / 2;
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(lift, -low, lift), mat);
+    shaft.position.set(xl, low / 2, zl);
+    add(shaft); // the lift, from the floor up into the ship
     g.userData.slot = slot;
     return g;
   }
