@@ -11,16 +11,17 @@ const W = 'https://media.starcitizen.tools/';
 const PHOTOS = {
   endeavor: { url: W + 'f/fd/IAE2951-day9-misc-endeavor-holo-top.jpg', box: [0.015, 0.2, 0.988, 0.711], flip: true },
   galaxy: { url: W + '7/7a/Galaxy_3D_Concept_-_Above.png', box: [0.025, 0.081, 0.956, 0.915] },
-  retaliator: { url: W + 'e/ed/Retaliator_in_space_-_Above.jpg', box: [0.063, 0.033, 0.938, 0.963] },
+  retaliator: { url: W + 'e/ed/Retaliator_in_space_-_Above.jpg', box: [0.063, 0.033, 0.938, 0.963], iso: { f: [0.3125, 0.644], r: [0.5875, 0.478] } },
   apollo: { url: W + 'b/bf/Apollo_Triage_3D_model_-_Above.png', box: [0.165, 0.022, 0.838, 0.978], flip: true, white: true },
   'apollo-medivac': { url: W + 'f/f8/Apollo_Medivac_3D_model_-_Above.png', box: [0.165, 0.022, 0.838, 0.978], flip: true, white: true },
   // (marks: where the positions sit in this picture, when not where the 3D model has them)
   caterpillar: { url: W + '3/3a/Caterpillar_in_space_-_Above.jpg', box: [0.035, 0.156, 0.979, 0.767],
-    marks: { c: [0.175, 0.12], b: [0.335, 0.12], a: [0.5, 0.12] } },
-  redeemer: { url: W + 'e/ed/Redeemer_in_space_-_Above.jpg', box: [0.027, 0.119, 0.971, 0.885] },
-  carrack: { url: W + '7/73/Carrack_in_space_-_Above.jpg', box: [0.079, 0.052, 0.96, 0.944] },
-  aurora2: { url: W + '0/06/Aurora_Mk_II_in_space_-_Above.jpg', box: [0.27, 0.018, 0.708, 0.982] },
-  '600i': { url: W + '6/63/600i_Explorer_in_space_-_Above.jpg', box: [0.025, 0.022, 0.988, 0.978] },
+    marks: { c: [0.175, 0.12], b: [0.335, 0.12], a: [0.5, 0.12] }, iso: { c: [0.338, 0.604], b: [0.444, 0.524], a: [0.55, 0.444] } },
+  redeemer: { url: W + 'e/ed/Redeemer_in_space_-_Above.jpg', box: [0.027, 0.119, 0.971, 0.885], iso: { m: [0.48, 0.54] } },
+  carrack: { url: W + '7/73/Carrack_in_space_-_Above.jpg', box: [0.079, 0.052, 0.96, 0.944], iso: { c: [0.404, 0.658], b: [0.46, 0.611], a: [0.5175, 0.567] } },
+  aurora2: { url: W + '0/06/Aurora_Mk_II_in_space_-_Above.jpg', box: [0.27, 0.018, 0.708, 0.982], iso: { r: [0.5875, 0.478] } },
+  // (iso: where the positions sit in the picture at an angle from the front - fractions of the whole picture)
+  '600i': { url: W + '6/63/600i_Explorer_in_space_-_Above.jpg', box: [0.025, 0.022, 0.988, 0.978], iso: { r: [0.6, 0.333] } },
 };
 
 // ----- The ships -----
@@ -455,8 +456,8 @@ function showClash(pairs) {
 const FLIP_KEY = 'hx-planner-flip1';
 function flipped() { try { return !!JSON.parse(localStorage.getItem(FLIP_KEY) || '{}')[ship.id]; } catch { return false; } }
 let photoView = false;
-let photoSide = 'top'; // top, bottom, front, back, side
-const SIDE_FILE = { top: 'above', bottom: 'below', front: 'front', back: 'rear', side: 'port' };
+let photoSide = 'top'; // angle, top, bottom, front, back, side
+const SIDE_FILE = { angle: 'isometric', top: 'above', bottom: 'below', front: 'front', back: 'rear', side: 'port' };
 // the paints the wiki has pictures of this ship in ('' = standard); for a ship with variants: those
 function paints() {
   if (ship.variants) return ship.variants.map((v) => [v.id, v.name]);
@@ -480,6 +481,7 @@ function renderPhoto() {
   const url = photoUrl(photoSide);
   if (!url) return false;
   const top = photoSide === 'top' && !!ph.box; // the positions are shown on the picture from above
+  const iso = photoSide === 'angle' && ph.iso; // ... and at an angle, where they are placed by hand
   const img = document.createElement('img');
   img.alt = `${shipName()} - ${photoSide}`;
   img.src = url;
@@ -502,7 +504,7 @@ function renderPhoto() {
   const place = () => {
     const bw = box.clientWidth, bh = box.clientHeight;
     const iw = img.naturalWidth, ih = img.naturalHeight;
-    if (!iw || !bw || !top) return;
+    if (!iw || !bw || !(top || iso)) return;
     const k = Math.min(bw / iw, bh / ih);
     const dw = iw * k, dh = ih * k, ox = (bw - dw) / 2, oy = (bh - dh) / 2;
     let [x0, y0, x1, y1] = ph.box;
@@ -512,7 +514,7 @@ function renderPhoto() {
     ship.slots.forEach((s, si) => {
       const m = mod(layout[s.id]);
       if (m && m.size === 2 && ship.slots[si - 1] && layout[ship.slots[si - 1].id] === m.id) return;
-      const markOf = (id) => (ph.marks && ph.marks[id]) || (ship.marks && ship.marks[id]);
+      const markOf = (id) => (iso ? iso[id] : (ph.marks && ph.marks[id]) || (ship.marks && ship.marks[id]));
       const w = markOf(s.id);
       if (!w) return;
       let list = Array.isArray(w[0]) ? w : [w];
@@ -524,8 +526,8 @@ function renderPhoto() {
         if (m) el.style.setProperty('--c', m.color);
         const b = document.createElement('b'); b.textContent = m ? (names ? m.name : '') : '+'; el.appendChild(b);
         el.title = `${s.label} position${m ? `: ${m.name}` : ''} - click to choose`;
-        const x = ox + dw * (x0 + u * (x1 - x0));
-        const y = oy + dh * ((y0 + y1) / 2 + v * (y1 - y0) / 2);
+        const x = iso ? ox + dw * u : ox + dw * (x0 + u * (x1 - x0));
+        const y = iso ? oy + dh * v : oy + dh * ((y0 + y1) / 2 + v * (y1 - y0) / 2);
         el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
         el.addEventListener('click', (e) => { e.stopPropagation(); openPicker(s, el); });
         marks.appendChild(el);

@@ -1,5 +1,5 @@
 import hashlib, json
-A = ['above','below','front','port','rear']
+A = ['above','below','front','port','rear','isometric']
 def std(pre, paints, png=None):
     png = png or {}
     out = {}

@@ -10,10 +10,10 @@
   const $ = (id) => document.getElementById(id);
   const sideBtns = [...document.querySelectorAll('.hx-views button[data-view]')];
   const has3d = !!window.HxViewer;
-  // 3D: 'free' (the angle it starts from, turned by dragging) or one of the sides; Photo: one of the sides
+  // 3D: 'angle' (the angle it starts from), a side, or 'free' (turned by dragging); Photo: the angle or a side
   let photo = !!saved.photo || !has3d;
-  let side3d = ['top', 'side', 'front', 'back', 'bottom'].includes(saved.side3d) ? saved.side3d : 'free';
-  let sidePhoto = ['top', 'side', 'front', 'back', 'bottom'].includes(saved.sidePhoto) ? saved.sidePhoto : 'top';
+  let side3d = ['angle', 'top', 'side', 'front', 'back', 'bottom'].includes(saved.side3d) ? saved.side3d : 'angle';
+  let sidePhoto = ['angle', 'top', 'side', 'front', 'back', 'bottom'].includes(saved.sidePhoto) ? saved.sidePhoto : 'angle';
 
   const lookBtn = $('look');
   const looks = has3d ? HxViewer.looks : []; // [id, name]
@@ -44,7 +44,7 @@
     if (photo) {
       const sides = window.hxPhotoSides ? window.hxPhotoSides() : [];
       if (!sides.length && has3d) { setMode(false); return; }
-      if (sides.length && !sides.includes(sidePhoto)) { sidePhoto = sides.includes('top') ? 'top' : sides[0]; window.hxPhoto(true, sidePhoto); return; }
+      if (sides.length && !sides.includes(sidePhoto)) { sidePhoto = ['angle', 'top'].find((x) => sides.includes(x)) || sides[0]; window.hxPhoto(true, sidePhoto); return; }
     }
     refresh();
   };
@@ -57,7 +57,7 @@
     refresh();
   }
   $('mode3d').addEventListener('click', () => {
-    if (!photo) { side3d = 'free'; saved.side3d = side3d; keep(); HxViewer.setView('free'); refresh(); return; } // (again: back to the starting angle)
+    if (!photo) { side3d = 'angle'; saved.side3d = side3d; keep(); HxViewer.setView('angle'); refresh(); return; } // (again: back to the starting angle)
     setMode(false);
   });
   $('photoBtn').addEventListener('click', () => setMode(true));
