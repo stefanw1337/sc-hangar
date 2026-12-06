@@ -114,3 +114,6 @@ tr.empty td { opacity: .6; font-style: italic; }
 .hx-photo-credit { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: #8fa6b3; }
 .hx-photo-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #8fd8ee; font-size: 14px; pointer-events: none; }
 .hx-photo-why { position: absolute; left: 8px; bottom: 6px; font-size: 12px; color: #ffb36b; background: rgba(0,0,0,.55); padding: 2px 6px; }
+.hx-views .gap { width: 12px; }
+.hx-views button:disabled { opacity: .35; cursor: default; border-color: rgba(37, 228, 255, .15); }
+.hx-views select { padding: 4px 8px; color: #25e4ff; background: rgba(12, 30, 45, .9); border: 1px solid rgba(37, 228, 255, .3); font: inherit; font-size: 13px; margin-left: 8px; }

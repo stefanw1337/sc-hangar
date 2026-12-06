@@ -540,6 +540,8 @@ window.HxViewer = !window.THREE ? null : (() => {
     top: { dir: [0, 1, 0], up: [1, 0, 0] }, // from above, bow left
     side: { dir: [-1, 0, 0], up: [0, 1, 0] }, // the port side, bow left
     front: { dir: [0, 0, -1], up: [0, 1, 0] }, // looking at the bow
+    back: { dir: [0, 0, 1], up: [0, 1, 0] }, // looking at the stern
+    bottom: { dir: [0, -1, 0], up: [-1, 0, 0] }, // from below, bow left
   };
   // The nearest distance at which the whole ship (and its pods) fits the picture, seen from this direction
   function fitDir(dir, up) {
@@ -581,7 +583,6 @@ window.HxViewer = !window.THREE ? null : (() => {
       orbit.dist = fitDir(d, new THREE.Vector3(0, 1, 0));
       orbitCam();
     }
-    document.querySelectorAll('.hx-views button[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
     place();
   }
   function orbitCam() {

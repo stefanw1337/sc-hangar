@@ -14,10 +14,15 @@
   <main>
     <section class="ship">
       <div class="hx-views" role="toolbar" aria-label="View">
-        <button type="button" data-view="top" title="From above. Drag the ship to turn it, scroll to zoom">Top</button>
-        <button type="button" data-view="side">Side</button>
-        <button type="button" data-view="front">Front</button>
-        <button type="button" id="photoBtn" title="The ship's picture from above, in its standard paint">Photo</button>
+        <button type="button" id="mode3d" title="RSI's 3D model of the ship. Drag it to turn it, scroll to zoom">3D</button>
+        <button type="button" id="photoBtn" title="The ship's pictures from the Star Citizen Wiki">Photo</button>
+        <span class="gap"></span>
+        <button type="button" data-view="top" title="From above">Top</button>
+        <button type="button" data-view="side" title="From the side (port)">Side</button>
+        <button type="button" data-view="front" title="From the front">Front</button>
+        <button type="button" data-view="back" title="From behind">Back</button>
+        <button type="button" data-view="bottom" title="From below">Bottom</button>
+        <select id="paint" title="Paint" hidden></select>
         <span class="sep"></span>
         <button type="button" id="names">Names</button>
         <button type="button" id="look" title="Look of the ship">Silver</button>
@@ -50,6 +55,7 @@
   <script src="vendor/three.min.js"></script>
   <script src="vendor/GLTFLoader.js"></script>
   <script src="viewer.js"></script>
+  <script src="photo-sets.js"></script>
   <script src="planner.js"></script>
   <script src="views.js"></script>
 </body>

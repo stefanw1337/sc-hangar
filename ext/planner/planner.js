@@ -86,22 +86,15 @@ const SHIPS = [
     note: 'Ready-made: the Retaliator Bomber ($275) has both torpedo bays. Front torpedo bay $75, cargo modules $30 each; the rear torpedo bay ($25) is worked out from the Bomber price. Living Space and Dropship have no known price.',
   },
   {
-    id: 'apollo', name: 'RSI Apollo Triage', hull: 260, hullNote: 'hull', draw: 'apollo',
+    id: 'apollo', name: 'RSI Apollo', hull: 260, hullNote: 'hull', draw: 'apollo',
+    // two variants that differ only in paint and price: picked like a paint
+    variants: [
+      { id: 'triage', name: 'Triage', hull: 260, model: '/media/mwpjvt8oedqexr/source/RSI-Apollo-Triage.ctm', photo: 'apollo' },
+      { id: 'medivac', name: 'Medivac', hull: 290, model: '/media/w29tifhncoqi9r/source/RSI-Apollo-Medivac.ctm', photo: 'apollo-medivac' },
+    ],
     model: '/media/mwpjvt8oedqexr/source/RSI-Apollo-Triage.ctm',
     marks: { l: [0.55, -0.7, 0], r: [0.55, 0.7, 0] },
-    about: 'A left and a right medical module. Every Apollo comes with all of them (two of each tier) - swapping costs nothing.',
-    slots: [{ id: 'l', label: 'Left', x: 420, side: 'port' }, { id: 'r', label: 'Right', x: 420, side: 'starboard' }],
-    modules: [
-      { id: 't1', name: 'Tier 1 Medbay', price: 0, color: '#e2575f', info: '1 Tier 1 bed' },
-      { id: 't2', name: 'Tier 2 Medbay', price: 0, color: '#d9a13b', info: '2 Tier 2 beds' },
-      { id: 't3', name: 'Tier 3 Medbay', price: 0, color: '#5fbf5a', info: '3 Tier 3 beds' },
-    ],
-  },
-  {
-    id: 'apollo-medivac', name: 'RSI Apollo Medivac', hull: 290, hullNote: 'hull', draw: 'apollo',
-    model: '/media/w29tifhncoqi9r/source/RSI-Apollo-Medivac.ctm',
-    marks: { l: [0.55, -0.7, 0], r: [0.55, 0.7, 0] },
-    about: 'A left and a right medical module. Every Apollo comes with all of them (two of each tier) - swapping costs nothing.',
+    about: 'A left and a right medical module. Every Apollo comes with all of them (two of each tier) - swapping costs nothing. Triage and Medivac differ in paint.',
     slots: [{ id: 'l', label: 'Left', x: 420, side: 'port' }, { id: 'r', label: 'Right', x: 420, side: 'starboard' }],
     modules: [
       { id: 't1', name: 'Tier 1 Medbay', price: 0, color: '#e2575f', info: '1 Tier 1 bed' },
@@ -170,7 +163,14 @@ const KEY = 'hx-ship-planner1';
 let store = { builds: [], ship: 'endeavor' };
 try { store = { ...store, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* first time */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* full */ } };
+if (!store.paint) store.paint = {}; // ship id -> paint ('' standard; for the Apollo: its variant)
+if (store.ship === 'apollo-medivac') { store.ship = 'apollo'; store.paint.apollo = 'medivac'; } // (once its own ship)
+(store.builds || []).forEach((b) => { if (b.ship === 'apollo-medivac') { b.ship = 'apollo'; b.paint = 'medivac'; } });
 let ship = SHIPS.find((s) => s.id === store.ship) || SHIPS[0];
+const variant = () => ship.variants && (ship.variants.find((v) => v.id === store.paint[ship.id]) || ship.variants[0]);
+const shipName = () => (variant() ? `${ship.name} ${variant().name}` : ship.name);
+const hullPrice = () => (variant() ? variant().hull : ship.hull);
+const photoId = () => (variant() && variant().photo) || ship.id;
 let layout = {}; // slot id -> module id
 let current = null; // id of the saved build being edited
 
@@ -326,9 +326,11 @@ document.addEventListener('click', (e) => { if (!e.target.closest('#picker, .slo
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePicker(); });
 
 // ----- Prices -----
-function total(lay = layout) {
+function total(lay = layout, paint) {
   const parts = placed(lay);
-  let sum = ship.hull || 0, unknown = ship.hull == null;
+  const v = paint != null && ship.variants && ship.variants.find((x) => x.id === paint);
+  const hull = v ? v.hull : hullPrice();
+  let sum = hull || 0, unknown = hull == null;
   parts.forEach((p) => { const v = priceAt(p.m, p.slots[0]); if (v == null) unknown = true; else sum += v; });
   return { sum, unknown, parts };
 }
@@ -342,7 +344,7 @@ function renderPrices() {
     const b = document.createElement('td'); b.textContent = price;
     tr.append(a, b); t.appendChild(tr);
   };
-  row(`${ship.name} - ${ship.hullNote || 'hull'}`, ship.hull === 0 && ship.id === '600i' ? '' : money(ship.hull));
+  row(`${shipName()} - ${ship.hullNote || 'hull'}`, hullPrice() === 0 && ship.id === '600i' ? '' : money(hullPrice()));
   const { sum, unknown, parts } = total();
   if (!parts.length) row('No modules yet - click a position on the ship', '', null, 'empty');
   parts.forEach((p) => {
@@ -394,9 +396,9 @@ function renderBuilds() {
   mine.forEach((b) => {
     const li = document.createElement('li'); if (b.id === current) li.className = 'current';
     const n = document.createElement('span'); n.className = 'bn'; n.textContent = b.name;
-    const t = total(b.layout);
+    const t = total(b.layout, b.paint);
     const sm = document.createElement('small'); sm.textContent = t.parts.map((p) => p.m.name).join(', ') || 'no modules'; n.appendChild(sm);
-    n.addEventListener('click', () => { layout = { ...b.layout }; current = b.id; $('name').value = b.name; render(); });
+    n.addEventListener('click', () => { layout = { ...b.layout }; current = b.id; $('name').value = b.name; if (ship.variants && b.paint) { store.paint[ship.id] = b.paint; save(); } render(); });
     const pr = document.createElement('span'); pr.className = 'bp'; pr.textContent = money(t.sum) + (t.unknown ? '+' : '');
     const del = document.createElement('button'); del.type = 'button'; del.textContent = '✕'; del.title = 'Delete this layout';
     del.addEventListener('click', () => { store.builds = store.builds.filter((x) => x.id !== b.id); if (current === b.id) current = null; save(); render(); });
@@ -404,9 +406,10 @@ function renderBuilds() {
   });
 }
 $('save').addEventListener('click', () => {
-  const name = $('name').value.trim() || `${ship.name.split(' ').pop()} ${store.builds.filter((b) => b.ship === ship.id).length + 1}`;
+  const name = $('name').value.trim() || `${shipName().split(' ').pop()} ${store.builds.filter((b) => b.ship === ship.id).length + 1}`;
   const b = store.builds.find((x) => x.id === current);
-  if (b) { b.name = name; b.layout = { ...layout }; } else { current = `b${Date.now()}`; store.builds.push({ id: current, ship: ship.id, name, layout: { ...layout } }); }
+  const paint = ship.variants ? variant().id : undefined; // (the Apollo: Triage or Medivac, which differ in price)
+  if (b) { b.name = name; b.layout = { ...layout }; b.paint = paint; } else { current = `b${Date.now()}`; store.builds.push({ id: current, ship: ship.id, name, layout: { ...layout }, paint }); }
   $('name').value = name; save(); render();
 });
 $('new').addEventListener('click', () => { layout = {}; current = null; $('name').value = ''; render(); });
@@ -452,16 +455,36 @@ function showClash(pairs) {
 const FLIP_KEY = 'hx-planner-flip1';
 function flipped() { try { return !!JSON.parse(localStorage.getItem(FLIP_KEY) || '{}')[ship.id]; } catch { return false; } }
 let photoView = false;
+let photoSide = 'top'; // top, bottom, front, back, side
+const SIDE_FILE = { top: 'above', bottom: 'below', front: 'front', back: 'rear', side: 'port' };
+// the paints the wiki has pictures of this ship in ('' = standard); for a ship with variants: those
+function paints() {
+  if (ship.variants) return ship.variants.map((v) => [v.id, v.name]);
+  const set = PHOTO_SETS[photoId()];
+  return set ? Object.keys(set).map((k) => [k, k ? k.replace(/_/g, ' ').replace(/^BIS ?(\d+)/, 'Best in Show $1').replace(/^FF$/, 'Fortuna Frost') : 'Standard']) : [];
+}
+const paintOf = () => (ship.variants ? '' : (store.paint[ship.id] in (PHOTO_SETS[photoId()] || {}) ? store.paint[ship.id] : ''));
+// the picture of this side (null: the wiki has none)
+function photoUrl(side) {
+  const set = PHOTO_SETS[photoId()];
+  const one = set && (set[paintOf()] || {})[SIDE_FILE[side]];
+  if (one) return W + one;
+  if (side === 'top' && PHOTOS[photoId()] && !paintOf()) return PHOTOS[photoId()].url;
+  return null;
+}
+window.hxPhotoSides = () => Object.keys(SIDE_FILE).filter((sd) => !!photoUrl(sd));
 function renderPhoto() {
   const box = $('photo');
-  const ph = PHOTOS[ship.id];
+  const ph = PHOTOS[photoId()] || {};
   box.textContent = '';
-  if (!ph) return false;
+  const url = photoUrl(photoSide);
+  if (!url) return false;
+  const top = photoSide === 'top' && !!ph.box; // the positions are shown on the picture from above
   const img = document.createElement('img');
-  img.alt = `${ship.name} from above`;
-  img.src = ph.url;
+  img.alt = `${shipName()} - ${photoSide}`;
+  img.src = url;
   img.className = 'hx-photo-img' + (ph.white ? ' white' : '');
-  const bowRight = !!ph.flip !== flipped();
+  const bowRight = top && !!ph.flip !== flipped();
   if (bowRight) img.style.transform = 'scaleX(-1)'; // bow to the left, as everywhere in the planner
   const marks = document.createElement('div');
   marks.className = 'hx-marks';
@@ -479,7 +502,7 @@ function renderPhoto() {
   const place = () => {
     const bw = box.clientWidth, bh = box.clientHeight;
     const iw = img.naturalWidth, ih = img.naturalHeight;
-    if (!iw || !bw) return;
+    if (!iw || !bw || !top) return;
     const k = Math.min(bw / iw, bh / ih);
     const dw = iw * k, dh = ih * k, ox = (bw - dw) / 2, oy = (bh - dh) / 2;
     let [x0, y0, x1, y1] = ph.box;
@@ -515,13 +538,24 @@ function renderPhoto() {
   renderPhoto.place = place;
   return true;
 }
-window.hxPhoto = (on) => { photoView = on; render(); }; // the Photo view button
+window.hxPhoto = (on, side) => { photoView = on; if (side) photoSide = side; render(); }; // the 3D / Photo buttons and the sides
 
 // The model to show: the 600i Explorer has its own
 function modelOf() {
+  if (variant() && variant().model) return variant().model;
   const picked = Object.values(layout).find((id) => ship.models && ship.models[id]);
   return picked ? ship.models[picked] : ship.model;
 }
+// The paint menu: the Apollo's variants (3D and Photo), else the paints the wiki has pictures of (Photo)
+function renderPaints() {
+  const sel = $('paint');
+  const list = paints();
+  sel.hidden = list.length < 2 || (!ship.variants && !photoView);
+  sel.textContent = '';
+  list.forEach(([id, name]) => { const o = document.createElement('option'); o.value = id; o.textContent = name; sel.appendChild(o); });
+  sel.value = ship.variants ? variant().id : paintOf();
+}
+$('paint').addEventListener('change', (e) => { store.paint[ship.id] = e.target.value; save(); render(); });
 let viewerOk = null;
 function render() {
   closePicker();
@@ -543,6 +577,7 @@ function render() {
     $('stage').hidden = p || !ok3d;
     svg.hidden = p || ok3d;
   };
+  renderPaints();
   if (viewerOk && photoView && hasPhoto) showPhoto(true);
   else if (viewerOk) {
     const shownFor = ship.id;
@@ -555,6 +590,7 @@ function render() {
   } else showPhoto(false);
   document.querySelector('.sub').textContent = ship.about;
   renderTabs(); renderPresets(); renderPrices(); renderBuilds();
-  document.title = `${ship.name} - Ship planner`;
+  document.title = `${shipName()} - Ship planner`;
+  if (window.hxViewsRefresh) window.hxViewsRefresh();
 }
 render();
