@@ -40,6 +40,7 @@ window.HxViewer = !window.THREE ? null : (() => {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     } catch (e) {
       status('3D is not available in this browser - showing the drawing instead.');
+      problem = 'WebGL is not available (' + String((e && e.message) || e) + ')';
       return false;
     }
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -161,6 +162,7 @@ window.HxViewer = !window.THREE ? null : (() => {
   // ----- Showing a ship -----
   // RSI's models: up is +Y, the bow points to -Z, starboard is +X (that is how RSI's own viewer turns them)
   let shownUrl = null;
+  let problem = ''; // why the last ship could not be shown in 3D
   let token = 0;
   async function show(opts) {
     current = opts;
@@ -191,6 +193,7 @@ window.HxViewer = !window.THREE ? null : (() => {
     } catch (e) {
       if (my !== token) return false;
       console.warn('[hx-planner] model not loaded', path, e);
+      problem = String((e && (e.message || e)) || 'unknown');
       status('');
       clear();
       return false;
@@ -715,5 +718,5 @@ window.HxViewer = !window.THREE ? null : (() => {
 
   function setNames(on) { names = !!on; buildMarks(); }
 
-  return { init, show, setView, flip, setLook, setNames, get names() { return names; }, looks: Object.keys(LOOKS).map((k) => [k, LOOKS[k].name]), refresh: buildMarks, get view() { return view; }, get look() { return look; } };
+  return { init, show, setView, flip, setLook, setNames, get names() { return names; }, get problem() { return problem; }, looks: Object.keys(LOOKS).map((k) => [k, LOOKS[k].name]), refresh: buildMarks, get view() { return view; }, get look() { return look; } };
 })();

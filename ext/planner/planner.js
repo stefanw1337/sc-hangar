@@ -525,6 +525,13 @@ function render() {
   const showPhoto = (ok3d) => { // the picture when asked for, or when there's no 3D ship (else the drawing)
     const p = hasPhoto && (photoView || !ok3d);
     $('photo').hidden = !p;
+    // (the picture in place of 3D: say why, so it can be told apart from the Photo view)
+    let why = $('photo').querySelector('.hx-photo-why');
+    if (p && !ok3d && !photoView) {
+      if (!why) { why = document.createElement('small'); why.className = 'hx-photo-why'; $('photo').appendChild(why); }
+      const pr = window.HxViewer ? HxViewer.problem : '';
+      why.textContent = `3D could not be shown${pr ? `: ${pr}` : ''} - the picture instead`;
+    } else if (why) why.remove();
     $('stage').hidden = p || !ok3d;
     svg.hidden = p || ok3d;
   };
