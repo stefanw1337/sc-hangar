@@ -14,7 +14,9 @@ const PHOTOS = {
   retaliator: { url: W + 'e/ed/Retaliator_in_space_-_Above.jpg', box: [0.063, 0.033, 0.938, 0.963] },
   apollo: { url: W + 'b/bf/Apollo_Triage_3D_model_-_Above.png', box: [0.165, 0.022, 0.838, 0.978], flip: true, white: true },
   'apollo-medivac': { url: W + 'f/f8/Apollo_Medivac_3D_model_-_Above.png', box: [0.165, 0.022, 0.838, 0.978], flip: true, white: true },
-  caterpillar: { url: W + '3/3a/Caterpillar_in_space_-_Above.jpg', box: [0.035, 0.156, 0.979, 0.767] },
+  // (marks: where the positions sit in this picture, when not where the 3D model has them)
+  caterpillar: { url: W + '3/3a/Caterpillar_in_space_-_Above.jpg', box: [0.035, 0.156, 0.979, 0.767],
+    marks: { c: [0.175, 0.12], b: [0.335, 0.12], a: [0.5, 0.12] } },
   redeemer: { url: W + 'e/ed/Redeemer_in_space_-_Above.jpg', box: [0.027, 0.119, 0.971, 0.885] },
   carrack: { url: W + '7/73/Carrack_in_space_-_Above.jpg', box: [0.079, 0.052, 0.96, 0.944] },
   '600i': { url: W + '6/63/600i_Explorer_in_space_-_Above.jpg', box: [0.025, 0.022, 0.988, 0.978] },
@@ -479,10 +481,11 @@ function renderPhoto() {
     ship.slots.forEach((s, si) => {
       const m = mod(layout[s.id]);
       if (m && m.size === 2 && ship.slots[si - 1] && layout[ship.slots[si - 1].id] === m.id) return;
-      const w = ship.marks && ship.marks[s.id];
+      const markOf = (id) => (ph.marks && ph.marks[id]) || (ship.marks && ship.marks[id]);
+      const w = markOf(s.id);
       if (!w) return;
       let list = Array.isArray(w[0]) ? w : [w];
-      if (m && m.size === 2) { const n = ship.slots[si + 1]; const w2 = n && layout[n.id] === m.id && ship.marks[n.id]; if (w2) { const l2 = Array.isArray(w2[0]) ? w2 : [w2]; list = list.map((p, i) => p.map((v, j) => (v + (l2[i] || p)[j]) / 2)); } }
+      if (m && m.size === 2) { const n = ship.slots[si + 1]; const w2 = n && layout[n.id] === m.id && markOf(n.id); if (w2) { const l2 = Array.isArray(w2[0]) ? w2 : [w2]; list = list.map((p, i) => p.map((v, j) => (v + (l2[i] || p)[j]) / 2)); } }
       list.forEach(([u, v]) => {
         const el = document.createElement('button');
         el.type = 'button';
