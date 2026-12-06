@@ -19,6 +19,7 @@ const PHOTOS = {
     marks: { c: [0.175, 0.12], b: [0.335, 0.12], a: [0.5, 0.12] } },
   redeemer: { url: W + 'e/ed/Redeemer_in_space_-_Above.jpg', box: [0.027, 0.119, 0.971, 0.885] },
   carrack: { url: W + '7/73/Carrack_in_space_-_Above.jpg', box: [0.079, 0.052, 0.96, 0.944] },
+  aurora2: { url: W + '0/06/Aurora_Mk_II_in_space_-_Above.jpg', box: [0.27, 0.018, 0.708, 0.982] },
   '600i': { url: W + '6/63/600i_Explorer_in_space_-_Above.jpg', box: [0.025, 0.022, 0.988, 0.978] },
 };
 
@@ -467,7 +468,14 @@ function renderPhoto() {
   const credit = document.createElement('small');
   credit.className = 'hx-photo-credit';
   credit.textContent = 'Picture: Star Citizen Wiki';
-  box.append(img, marks, credit);
+  // (the wiki's pictures are large: say it is coming until it is here)
+  const wait = document.createElement('div');
+  wait.className = 'hx-photo-wait';
+  wait.textContent = 'Loading the picture from the Star Citizen Wiki…';
+  img.addEventListener('load', () => wait.remove());
+  img.addEventListener('error', () => { wait.textContent = 'The picture could not be loaded from the Star Citizen Wiki.'; });
+  box.append(img, marks, credit, wait);
+  if (img.complete && img.naturalWidth) wait.remove();
   const place = () => {
     const bw = box.clientWidth, bh = box.clientHeight;
     const iw = img.naturalWidth, ih = img.naturalHeight;
@@ -542,7 +550,7 @@ function render() {
     HxViewer.show({ ship, layout, model: modelOf(), modOf: mod, onSlot: (s, el) => openPicker(s, el), onClash: showClash }).then((ok) => {
       if (shownFor !== ship.id) return;
       $('stage').classList.remove('loading');
-      if (!photoView) showPhoto(ok);
+      if (!photoView || !hasPhoto) showPhoto(ok); // (Photo, but no picture of this ship: the 3D ship)
     });
   } else showPhoto(false);
   document.querySelector('.sub').textContent = ship.about;
