@@ -33,8 +33,7 @@
     $('photoBtn').title = sides.length ? "The ship's pictures from the Star Citizen Wiki" : 'The Star Citizen Wiki has no pictures of this ship';
     sideBtns.forEach((b) => {
       const s = b.dataset.view;
-      b.disabled = photo && !sides.includes(s);
-      b.title = b.disabled ? 'The Star Citizen Wiki has no picture of this ship from here' : b.dataset.title;
+      b.hidden = photo && !sides.includes(s); // (Photo: only the sides the wiki has pictures from)
       b.classList.toggle('on', photo ? s === sidePhoto : s === side3d);
     });
     lookBtn.hidden = photo;
