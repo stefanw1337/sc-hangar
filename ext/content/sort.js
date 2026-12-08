@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.47.2
+// @version      1.47.3
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -111,6 +111,11 @@
          11px inside it, and the text lined up with the picture */
       padding: 52px 24px 24px; }
     ul.list-items > li.hx-missing:hover { opacity: .8; filter: none; }
+    ul.list-items > li.hx-missing { position: relative; }
+    /* the ▷ on an "Owned" card (opens the pledge it is in), where RSI's cards have theirs */
+    li.hx-missing .hx-open-pack { position: absolute; top: 16px; right: 20px; width: 18px; height: 20px; cursor: pointer; opacity: .7;
+      background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 20'%3E%3Cpath d='M2 2 L16 10 L2 18 Z' fill='none' stroke='%235f8fb0' stroke-width='2'/%3E%3C/svg%3E"); }
+    li.hx-missing .hx-open-pack:hover { opacity: 1; }
     li.hx-missing a { display: block; color: #9fb3c8; text-decoration: none; }
     li.hx-missing .hx-miss-pic { position: relative; padding: 11px; margin-bottom: 22px; border: 1px solid rgba(37, 228, 255, .18); }
     li.hx-missing .hx-miss-pic img { width: 100%; aspect-ratio: 16 / 9; height: auto; object-fit: cover; display: block; background: #0b1218; }
@@ -536,7 +541,15 @@
       // you have it, but in a pledge that isn't shown here (a pack, a ship package, or filtered away)
       li.classList.add('hx-elsewhere');
       tag.textContent = 'Owned';
-      pr.textContent = x.where ? `Inside: ${x.where}` : 'In your hangar';
+      pr.textContent = x.where ? `In the pledge: ${x.where}` : 'In your hangar';
+      // ▷ like on RSI's cards: opens the pledge it is in
+      if (x.where) {
+        const open = document.createElement('a');
+        open.className = 'hx-open-pack';
+        open.title = `Open "${x.where}"`;
+        open.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPledge(x.where); });
+        li.appendChild(open);
+      }
       a.removeAttribute('href');
       a.removeAttribute('target');
       a.title = x.where ? `You have this inside "${x.where}"` : 'You have this in your hangar';
@@ -577,6 +590,22 @@
     return li;
   }
   const ul0 = () => document.querySelector('ul.list-items');
+  // Open a pledge's window by its name (the ▷ on "Owned" cards): its card's own ▷ if it is on the page or in
+  // HangarXPLOR's list; otherwise HangarXPLOR's search is set to its name, which brings up its card
+  function openPledge(name) {
+    const want = normName(name);
+    const all = [...document.querySelectorAll('ul.list-items > li'), ...inventory()];
+    const li = all.find((l) => { try { return !l.classList.contains('hx-missing') && normName(nameOf(l)) === want; } catch { return false; } });
+    const arrow = li && li.querySelector('.js-expand-arrow');
+    if (arrow) { arrow.click(); return; }
+    const box = document.querySelector('#searchInput, input.js-custom-search');
+    if (box) {
+      box.value = name;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      box.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Enter' }));
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
 
   // ----- Colour: the main colour of the card's picture -----
   const COLOURS = [ // [name, css colour], in sort order
