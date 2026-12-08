@@ -381,9 +381,10 @@
     let c = null;
     try { c = JSON.parse(localStorage.getItem(HANGAR_KEY) || 'null'); } catch { /* ignore */ }
     if (c && c.list) hangarList = c.list;
-    // (read again when the hangar has changed - or, when that can't be told, after 15 minutes; v2: without name reservations)
+    // (read again when the hangar has changed - or, when that can't be told, after 15 minutes; v2: without name reservations;
+    // v3: every page - lists from before stopped at 600 pledges)
     const now = await hangarNow();
-    if (c && c.list && c.v === 2 && (now ? c.sig === now : Date.now() - c.t < 15 * 60 * 1000)) { hangarLoading = false; return; }
+    if (c && c.list && c.v === 3 && c.by === 'sort' && (now ? c.sig === now : Date.now() - c.t < 15 * 60 * 1000)) { hangarLoading = false; return; }
     const list = [];
     const seen = new Set();
     try {
@@ -419,7 +420,7 @@
         if (!added) break; // past the last page
       }
       hangarList = list;
-      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ v: 2, t: Date.now(), list, sig: now })); } catch { /* full */ }
+      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ v: 3, by: 'sort', t: Date.now(), list, sig: now })); } catch { /* full */ }
       console.info(`[hx-sort] read ${list.length} pledges from the hangar pages`);
     } catch (e) {
       console.warn('[hx-sort] could not read the hangar pages', e);

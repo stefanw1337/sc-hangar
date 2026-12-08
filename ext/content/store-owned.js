@@ -249,7 +249,7 @@
       const now = await hangarNow();
       let c = null;
       try { c = JSON.parse(localStorage.getItem(HANGAR_KEY) || 'null'); } catch { /* ignore */ }
-      if (c && c.list && (now ? c.sig === now : Date.now() - c.t < 6 * 3600 * 1000)) return false;
+      if (c && c.list && c.v === 3 && (now ? c.sig === now : Date.now() - c.t < 6 * 3600 * 1000)) return false; // (v3: every page read)
       const list = [];
       const seen = new Set();
       for (let page = 1; page <= 500; page++) {
@@ -275,7 +275,7 @@
         });
         if (!added) break; // past the last page
       }
-      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ t: Date.now(), list, sig: now })); } catch { /* full */ }
+      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ v: 3, by: 'list', t: Date.now(), list, sig: now })); } catch { /* full */ }
       return true;
     })().catch(() => false).finally(() => { hangarReading = null; });
     return hangarReading;
