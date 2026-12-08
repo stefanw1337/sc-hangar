@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.44.9
+// @version      1.44.10
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -1323,6 +1323,8 @@
           [/\bphoenix\b/i, ['Lynx', 'P-72 Archimedes']], [/\baquila\b/i, ['Ursa', 'P-72 Archimedes']],
           [/\bandromeda\b/i, ['P-52 Merlin']], [/\bcarrack\b/i, ['C8 Pisces', 'Ursa']], [/\b890\s*jump\b/i, ['85X']],
           [/\bcentaurus\b/i, ['Skylark']],
+          // (not a ship that comes with it: Greycat's "MXC" paints are for all its MxC vehicles - MTC, MDC, MFC)
+          [/^\s*(greycat\s+)?m(?!x)[a-z]c\b/i, ['MXC']],
         ];
         const ownedShips = new Map(); // ship key -> the ship (and pledge) that makes it yours, for the heading's tooltip
         if (ships) {
