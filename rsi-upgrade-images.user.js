@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar & Buy Back – Ship pictures for upgrades
 // @namespace    stefanw1337
-// @version      1.36.2
+// @version      1.36.3
 // @description  Ship upgrades (CCUs) only have RSI's grey "Default image". This shows the ship the upgrade goes TO instead,
 //               using the picture from RSI's own ship list. Works in the hangar and on the Buy Back page.
 //               Upgraded pledges in the hangar also get the picture of the ship they hold now, and (when
@@ -1334,14 +1334,15 @@
     }).catch((e) => { ccuLog('ship matrix not read', e && e.message); setTimeout(() => { matrixLoading = false; }, 10 * 60000); });
   }
   const shipKey = (n) => plainShip(String(n || '').replace(/^(the\s+)/i, ''));
-  // Ships on sale in the store now (its public ship list, read once a day): the others get an "Unavailable" banner -
+  // Ships on sale in the store now (its public ship list, read again after an hour: a sale - the Sabres in a weekend
+  // event - starts during the day, and a list from the morning called them "Unavailable"): the others get an "Unavailable" banner -
   // still shown, with their (kept) price, to plan with
   const saleKey = (n) => shipKey(String(n || '').replace(/\s+-\s+\d+\s*years?\b.*$/i, '').replace(/\s+(buggy|rover)\s*$/i, '')).replace(/[^a-z0-9]/g, '');
   const SALE_KEY = 'hx-store-sale1';
   let onSale = null, saleLoading = false;
-  try { const o = JSON.parse(localStorage.getItem(SALE_KEY) || 'null'); if (o && o.keys && o.keys.length) { onSale = new Set(o.keys); if (Date.now() - o.t > DAY) onSale.stale = true; } } catch { /* ignore */ }
+  try { const o = JSON.parse(localStorage.getItem(SALE_KEY) || 'null'); if (o && o.keys && o.keys.length) { onSale = new Set(o.keys); onSale.t = o.t; } } catch { /* ignore */ }
   async function loadSale() {
-    if ((onSale && !onSale.stale) || saleLoading) return;
+    if ((onSale && onSale.t && Date.now() - onSale.t < 60 * 60000) || saleLoading) return;
     saleLoading = true;
     try {
       const tok = (document.cookie.match(/(?:^|;\s*)Rsi-Token=([^;]+)/) || [])[1];
@@ -1357,6 +1358,7 @@
       }
       if (keys.length < 10) throw new Error(`${keys.length} ships`);
       onSale = new Set(keys);
+      onSale.t = Date.now();
       try { localStorage.setItem(SALE_KEY, JSON.stringify({ t: Date.now(), keys })); } catch { /* full */ }
       ccuLog(`on sale in the store now: ${keys.length} ships`);
       ccuRender();
