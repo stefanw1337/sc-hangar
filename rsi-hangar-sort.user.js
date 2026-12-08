@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.47.6
+// @version      1.47.7
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -130,6 +130,9 @@
     .hx-pw-pic { aspect-ratio: 16 / 9; background: #0b1218 center / cover no-repeat; }
     .hx-pw-t { padding: 8px 10px 2px; color: #dfe9f2; font-size: 13px; text-transform: uppercase; }
     .hx-pw-k { padding: 0 10px 8px; color: #25e4ff; font-size: 12px; font-style: italic; }
+    .hx-pw-item.hx-pw-this { border-color: #25e4ff; box-shadow: 0 0 8px rgba(37, 228, 255, .5); }
+    .hx-pw-more { display: inline-block; margin-top: 16px; padding: 6px 14px; border: 1px solid #25e4ff; color: #25e4ff !important; cursor: pointer;
+      font: 600 13px/1.2 'Electrolize', system-ui, sans-serif; text-transform: uppercase; letter-spacing: .5px; text-decoration: none; }
     li.hx-missing a { display: block; color: #9fb3c8; text-decoration: none; }
     li.hx-missing .hx-miss-pic { position: relative; padding: 11px; margin-bottom: 22px; border: 1px solid rgba(37, 228, 255, .18); }
     li.hx-missing .hx-miss-pic img { width: 100%; aspect-ratio: 16 / 9; height: auto; object-fit: cover; display: block; background: #0b1218; }
@@ -561,7 +564,7 @@
         const open = document.createElement('a');
         open.className = 'hx-open-pack';
         open.title = `Open "${x.where}"`;
-        open.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPledge(x.where); });
+        open.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPledge(x.where, x.name); });
         li.appendChild(open);
       }
       a.removeAttribute('href');
@@ -606,7 +609,7 @@
   const ul0 = () => document.querySelector('ul.list-items');
   // Open a pledge's window by its name (the ▷ on "Owned" cards): its card's own ▷ if it is on the page or in
   // HangarXPLOR's list; otherwise HangarXPLOR's search is set to its name, which brings up its card
-  function openPledge(name) {
+  function openPledge(name, paint) {
     const want = normName(name);
     const all = [...document.querySelectorAll('ul.list-items > li'), ...inventory()];
     const li = all.find((l) => { try { return !l.classList.contains('hx-missing') && normName(nameOf(l)) === want; } catch { return false; } });
@@ -635,9 +638,11 @@
       const p = (hangarList || []).find((x) => normName(x.name) === want || normName(x.title || '') === want);
       if (p) items = p.items.map((t) => ({ t, k: (p.ships || []).includes(t) ? 'Ship' : (p.imgs && p.imgs[t]) ? 'Skin' : '', img: (p.imgs || {})[t] || '' }));
     }
-    showPledgeWindow(name, items);
+    showPledgeWindow(name, items, paint);
   }
-  function showPledgeWindow(name, items) {
+  // paint: the paint whose card was clicked - the window then shows that ship's paints in the package first, with
+  // a button for all the rest
+  function showPledgeWindow(name, items, paint) {
     document.querySelectorAll('.hx-pw').forEach((w) => w.remove());
     const back = document.createElement('div');
     back.className = 'hx-pw';
@@ -655,7 +660,24 @@
     grid.className = 'hx-pw-grid';
     // paints first, then ships, then the rest
     const rank = (k) => (/skin|paint/i.test(k) ? 0 : /ship|vehicle/i.test(k) ? 1 : 2);
-    [...items].sort((a, b) => rank(a.k) - rank(b.k) || a.t.localeCompare(b.t)).forEach((it) => {
+    let list = [...items].sort((a, b) => rank(a.k) - rank(b.k) || a.t.localeCompare(b.t));
+    const ship = paint && shipOfName(paint);
+    const more = document.createElement('a');
+    if (ship) {
+      // that ship's paints: "Aurora Mk I - …", and the ones named without the dash ("Aurora Electric Blue Livery")
+      const sk = normName(ship);
+      const first = sk.split(' ')[0];
+      const mine = (it) => { const sh = shipOfName(it.t); return sh ? normName(sh) === sk : (rank(it.k) === 0 && normName(it.t).split(' ')[0] === first); };
+      const own = list.filter(mine);
+      if (own.length && own.length < list.length) {
+        sub.textContent = `${own.length} ${ship} paints of ${items.length} items`;
+        more.className = 'hx-pw-more';
+        more.textContent = `Show all ${items.length} items`;
+        more.addEventListener('click', () => { more.remove(); sub.textContent = `${items.length} items`; list.filter((it) => !mine(it)).forEach(add); });
+        list = own;
+      }
+    }
+    const add = (it) => {
       const c = document.createElement('div');
       c.className = 'hx-pw-item';
       const pic = document.createElement('div');
@@ -668,9 +690,12 @@
       k.className = 'hx-pw-k';
       k.textContent = it.k;
       c.append(pic, t, k);
+      if (paint && normName(it.t) === normName(paint)) c.classList.add('hx-pw-this');
       grid.appendChild(c);
-    });
+    };
+    list.forEach(add);
     box.append(x, h, sub, grid);
+    if (more.className) box.appendChild(more);
     back.appendChild(box);
     const close = () => { back.remove(); document.removeEventListener('keydown', esc, true); };
     const esc = (e) => { if (e.key === 'Escape') close(); };
