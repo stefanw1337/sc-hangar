@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.46.1
+// @version      1.46.2
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -1561,10 +1561,19 @@
       const nameCmp = (x, y) => nameOf(x).localeCompare(nameOf(y), undefined, { sensitivity: 'base', numeric: true });
       const rankOf = (li) => colourRank(colourFor(li) || 'Unknown');
       const byName = [...list].sort(byColour ? (x, y) => rankOf(x) - rankOf(y) || nameCmp(x, y) : nameCmp);
-      ccFirst(stackSame(byName)).forEach((li) => { li.style.order = String(order++); });
+      const real = stackSame(byName);
       const byPaint = (x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base', numeric: true });
-      if (elsewhere) [...elsewhere].sort(byPaint).forEach((x) => { x.li = missingCard(x, order++); });
-      if (miss) [...miss].sort(byPaint).forEach((x) => { x.li = missingCard(x, order++); });
+      const els = [...(elsewhere || [])].sort(byPaint), ms = [...(miss || [])].sort(byPaint);
+      // "Chairman's first": also the Chairman's paints you have inside another pledge, or don't have, come before
+      // the rest of the group's cards
+      const ccX = (x) => cc && isCCName(x.name);
+      const isCcLi = (li) => cc && ccCards.has(li);
+      real.filter(isCcLi).forEach((li) => { li.style.order = String(order++); });
+      els.filter(ccX).forEach((x) => { x.li = missingCard(x, order++); });
+      ms.filter(ccX).forEach((x) => { x.li = missingCard(x, order++); });
+      real.filter((li) => !isCcLi(li)).forEach((li) => { li.style.order = String(order++); });
+      els.filter((x) => !ccX(x)).forEach((x) => { x.li = missingCard(x, order++); });
+      ms.filter((x) => !ccX(x)).forEach((x) => { x.li = missingCard(x, order++); });
       // the heading last, so it can fold the extra cards too
       const extra = [...(elsewhere || []), ...(miss || [])];
       heading(ul, label, list.length, headOrder, dot && dot !== 'transparent' ? dot : null, list, extra.length ? extra : null, count);
