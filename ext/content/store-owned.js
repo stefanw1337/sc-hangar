@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Store – Owned labels & New/Limited first
 // @namespace    stefanw1337
-// @version      1.10.4
+// @version      1.10.5
 // @description  Marks store items you already own with an "Owned" label, so you don't buy them twice,
 //               (a faded label when you have the ship with other insurance or paint),
 //               and shows "New" items first, then "Limited" ones - across ALL pages of a store category.
@@ -215,6 +215,24 @@
       loadOwned(); scan();
     } catch (e) { console.info('[hx-store] newest pledges not read', e && e.message); }
   }
+  // One hangar page, tried again (up to 4 times, waiting longer each time) when RSI answers with an error or a page
+  // without the pledge list (it does when asked for many pages fast): a page that failed used to end the reading
+  // there, and the saved list then lacked every older pledge
+  async function hangarPage(p) {
+    for (let i = 0; i < 4; i++) {
+      try {
+        const r = await pageFetch(`${location.origin}/en/account/pledges?page=${p}`, { credentials: 'include' });
+        if (r.ok) {
+          const d = new DOMParser().parseFromString(await r.text(), 'text/html');
+          if (d.querySelector('ul.list-items > li')) return d;
+        }
+      } catch { /* try again */ }
+      await new Promise((res) => setTimeout(res, 2000 * (i + 1)));
+    }
+    throw new Error(`hangar page ${p} could not be read`);
+  }
+  // the last page number in the page's pager
+  const lastPageOf = (d) => Math.max(1, ...[...d.querySelectorAll('.pager a[href*="page="]')].map((a) => Number((a.getAttribute('href').match(/page=(\d+)/) || [])[1]) || 1));
   const HANGAR_KEY = 'hx-hangar-items3';
   // ----- Has the hangar changed since the saved list was read? -----
   // Compared: how many hangar pages there are, and which pledges (number and name) are on the first and the last
@@ -249,12 +267,13 @@
       const now = await hangarNow();
       let c = null;
       try { c = JSON.parse(localStorage.getItem(HANGAR_KEY) || 'null'); } catch { /* ignore */ }
-      if (c && c.list && c.v === 3 && (now ? c.sig === now : Date.now() - c.t < 6 * 3600 * 1000)) return false; // (v3: every page read)
+      if (c && c.list && c.v === 4 && (now ? c.sig === now : Date.now() - c.t < 6 * 3600 * 1000)) return false; // (v4: every page read, a failed page tried again)
       const list = [];
       const seen = new Set();
+      let last = 1;
       for (let page = 1; page <= 500; page++) {
-        const r = await pageFetch(`${location.origin}/en/account/pledges?page=${page}`, { credentials: 'include' });
-        const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+        const doc = await hangarPage(page);
+        if (page === 1) last = lastPageOf(doc);
         let added = 0;
         doc.querySelectorAll('ul.list-items > li').forEach((li) => {
           const id = (li.querySelector('input.js-pledge-id') || {}).value || '';
@@ -273,9 +292,9 @@
           list.push({ name, items, ships, title, upgraded, melt: mv ? parseFloat(mv[1].replace(/,/g, '')) : null });
           added++;
         });
-        if (!added) break; // past the last page
+        if (!added && page >= last) break; // past the last page
       }
-      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ v: 3, by: 'list', t: Date.now(), list, sig: now })); } catch { /* full */ }
+      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ v: 4, by: 'list', t: Date.now(), list, sig: now })); } catch { /* full */ }
       return true;
     })().catch(() => false).finally(() => { hangarReading = null; });
     return hangarReading;

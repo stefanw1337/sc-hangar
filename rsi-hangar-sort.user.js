@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.44.5
+// @version      1.44.6
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -378,7 +378,25 @@
       return sig;
     } catch { return null; }
   }
-  const HANGAR_KEY = 'hx-hangar-items3'; // 2: with the ships in each pledge; 3: upgraded pledges marked (title = current name)
+  // One hangar page, tried again (up to 4 times, waiting longer each time) when RSI answers with an error or a page
+  // without the pledge list (it does when asked for many pages fast): a page that failed used to end the reading
+  // there, and the saved list then lacked every older pledge
+  async function hangarPage(p) {
+    for (let i = 0; i < 4; i++) {
+      try {
+        const r = await pageFetch(`${location.origin}/en/account/pledges?page=${p}`, { credentials: 'include' });
+        if (r.ok) {
+          const d = new DOMParser().parseFromString(await r.text(), 'text/html');
+          if (d.querySelector('ul.list-items > li')) return d;
+        }
+      } catch { /* try again */ }
+      await new Promise((res) => setTimeout(res, 2000 * (i + 1)));
+    }
+    throw new Error(`hangar page ${p} could not be read`);
+  }
+  // the last page number in the page's pager
+  const lastPageOf = (d) => Math.max(1, ...[...d.querySelectorAll('.pager a[href*="page="]')].map((a) => Number((a.getAttribute('href').match(/page=(\d+)/) || [])[1]) || 1));
+  const HANGAR_KEY = 'hx-hangar-items3'; // 2: with the ships in each pledge; 3: upgraded pledges marked (title = current name); 4: no page missing
   let hangarList = null;
   let hangarLoading = false;
   async function loadHangar() {
@@ -390,14 +408,15 @@
     // (read again when the hangar has changed - or, when that can't be told, after 15 minutes; v2: without name reservations;
     // v3: every page - lists from before stopped at 600 pledges)
     const now = await hangarNow();
-    if (c && c.list && c.v === 3 && c.by === 'sort' && (now ? c.sig === now : Date.now() - c.t < 15 * 60 * 1000)) { hangarLoading = false; return; }
+    if (c && c.list && c.v === 4 && c.by === 'sort' && (now ? c.sig === now : Date.now() - c.t < 15 * 60 * 1000)) { hangarLoading = false; return; }
     const list = [];
     const seen = new Set();
     try {
       // (RSI shows 10 pledges a page whatever page size is asked for: a big hangar is many pages)
+      let last = 1;
       for (let page = 1; page <= 500; page++) {
-        const r = await pageFetch(`${location.origin}/en/account/pledges?page=${page}&pagesize=50`, { credentials: 'include' });
-        const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+        const doc = await hangarPage(page);
+        if (page === 1) last = lastPageOf(doc);
         let added = 0;
         doc.querySelectorAll('ul.list-items > li').forEach((li) => {
           const idEl = li.querySelector('input.js-pledge-id');
@@ -423,14 +442,15 @@
           list.push({ name, items, ships, title, upgraded, melt });
           added++;
         });
-        if (!added) break; // past the last page
+        if (!added && page >= last) break; // past the last page
       }
       hangarList = list;
-      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ v: 3, by: 'sort', t: Date.now(), list, sig: now })); } catch { /* full */ }
+      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ v: 4, by: 'sort', t: Date.now(), list, sig: now })); } catch { /* full */ }
       console.info(`[hx-sort] read ${list.length} pledges from the hangar pages`);
     } catch (e) {
       console.warn('[hx-sort] could not read the hangar pages', e);
-      if (!hangarList) hangarList = [];
+      // (what was read is used for now, but not saved: next time it is read again)
+      if (!hangarList || list.length > hangarList.length) hangarList = list;
     }
     hangarLoading = false;
     if (mode() === 'sets-only' || mode() === 'ships' || localStorage.getItem(EVENTS_KEY) === '1') apply();
@@ -1351,6 +1371,7 @@
           });
           groups.sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base', numeric: true }));
         }
+        const grouped = new Set(groups.flatMap(([, l]) => l)); // (cards a filter below takes away are hidden, not "Not one ship")
         // Per ship, "Paints, no ship": only the ships you have paints for but don't own
         if (ships && showNoShip()) groups = groups.filter((g) => g[4] && g[4].have > 0 && !g[4].owned);
         // Searching: only the cards (and groups) that match; a group whose own name matches keeps all its cards
@@ -1364,7 +1385,15 @@
         if (groups.length) {
           // what isn't part of a set (kits, bundles, single paints) last, in one group sorted by colour
           const shown = new Set(groups.flatMap(([, l]) => l));
-          const rest = lis.filter((li) => !shown.has(li));
+          const qq = searchWords();
+          const hitLi = (li) => { const t = plain(nameOf(li)); return qq.every((w) => t.includes(w)); };
+          const rest = lis.filter((li) => {
+            if (shown.has(li)) return false;
+            // a ship's paints that "Paints, no ship" or the search took away; with "Paints, no ship" on, packs and
+            // kits too (they're not one ship's paints)
+            if (grouped.has(li) || (ships && showNoShip()) || (qq.length && !hitLi(li))) { li.classList.add('hx-sort-hide'); return false; }
+            return true;
+          });
           // paints you have more than once (and that aren't part of a set) get their own group at the very end
           const count = new Map();
           rest.forEach((li) => { const k = normName(nameOf(li)); count.set(k, (count.get(k) || 0) + 1); });
