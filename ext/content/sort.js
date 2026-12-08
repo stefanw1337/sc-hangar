@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.47.7
+// @version      1.47.8
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -126,6 +126,8 @@
     .hx-pw-sub { margin-bottom: 18px; font-size: 13px; color: #5f8fb0; }
     .hx-pw-x { position: absolute; top: 18px; right: 22px; font-size: 22px; color: #25e4ff !important; cursor: pointer; text-decoration: none; }
     .hx-pw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+    .hx-pw-grid.hx-pw-big { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 18px; }
+    .hx-pw-grid.hx-pw-big .hx-pw-t { font-size: 15px; padding: 10px 12px 3px; }
     .hx-pw-item { border: 1px solid #12384a; background: #0a1a26; }
     .hx-pw-pic { aspect-ratio: 16 / 9; background: #0b1218 center / cover no-repeat; }
     .hx-pw-t { padding: 8px 10px 2px; color: #dfe9f2; font-size: 13px; text-transform: uppercase; }
@@ -670,10 +672,8 @@
       const mine = (it) => { const sh = shipOfName(it.t); return sh ? normName(sh) === sk : (rank(it.k) === 0 && normName(it.t).split(' ')[0] === first); };
       const own = list.filter(mine);
       if (own.length && own.length < list.length) {
-        sub.textContent = `${own.length} ${ship} paints of ${items.length} items`;
-        more.className = 'hx-pw-more';
-        more.textContent = `Show all ${items.length} items`;
-        more.addEventListener('click', () => { more.remove(); sub.textContent = `${items.length} items`; list.filter((it) => !mine(it)).forEach(add); });
+        sub.textContent = `${own.length} ${ship} paint${own.length > 1 ? 's' : ''} in this package (of ${items.length} items)`;
+        grid.classList.add('hx-pw-big');
         list = own;
       }
     }
