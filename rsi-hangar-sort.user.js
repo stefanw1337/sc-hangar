@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.52.2
+// @version      1.52.3
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -335,8 +335,12 @@
     (await loadBuyback()).forEach((b) => {
       const set = setOfName(b.name);
       if (!set) return;
-      const had = byName.get(normName(b.name));
-      if (had) { had.buyback = b.url; return; }
+      // (also under another name for the same ship: "Hercules Starlifter - Timberline Paint" in the Buy Back list is
+      // the store's "Hercules - Timberline Paint")
+      const me = split(b.name);
+      const had = byName.get(normName(b.name))
+        || (me && list.find((x) => { const p = split(x.name); return p && p.paint === me.paint && (sub(me.ship, p.ship) || sub(p.ship, me.ship)); }));
+      if (had) { if (!had.buyback) { had.buyback = b.url; if (b.inPack && !had.inPack) had.inPack = b.inPack; } return; }
       // (no picture of its own: the known paints', else the pack's)
       const img = b.img || ((HX_KNOWN_IMG && HX_KNOWN_IMG.get(normName(b.name))) || '') || b.packImg || '';
       const x = { name: b.name, url: b.url, img, cents: 0, onSale: false, buyback: b.url, inPack: b.inPack, packImg: b.packImg, set };
