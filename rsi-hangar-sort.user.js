@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.44.3
+// @version      1.44.4
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -189,9 +189,14 @@
     return /[a-z]/i.test(ship) ? ship : null;
   }
   function shipOf(li) {
+    // what is inside counts first: RSI's pledge "MTC - Moonstone Paint" contains "MXC - Moonstone Paint"
+    // (only for a paint pledge: a ship package with a paint in it stays where it was)
     const hidden = li.querySelector(':scope > .row input.js-pledge-name');
     const h3 = li.querySelector(':scope > .row .title-col h3');
-    return shipOfName((hidden && hidden.value) || (h3 && h3.textContent) || '');
+    const own = shipOfName((hidden && hidden.value) || (h3 && h3.textContent) || '');
+    if (!own) return null;
+    const inside = [...li.querySelectorAll(':scope > .row .items .item .title')].map((t) => shipOfName(t.textContent)).filter(Boolean);
+    return inside.length && new Set(inside.map((n) => n.toLowerCase())).size === 1 ? inside[0] : own;
   }
   function setOf(li) {
     const hidden = li.querySelector(':scope > .row input.js-pledge-name');
@@ -898,6 +903,7 @@
         if (!pic) return;
         const had = pic.querySelector(':scope > .hx-cc-badge');
         if (!isCCName(itemTitle(it))) { if (had) had.remove(); return; }
+        pic.querySelectorAll(':scope > .hx-cc-badge').forEach((b, i) => { if (i) b.remove(); });
         if (had) return;
         pic.classList.add('hx-cc-host');
         pic.appendChild(ccBadge());
@@ -908,6 +914,9 @@
         ? isCCName((h3 && h3.textContent || '').replace(/\s+/g, ' ').trim()) // the name it has now (not the one it was bought as)
         : isCC(li) || items.some((it) => isCCName(itemTitle(it)));
       const host = [...row.querySelectorAll('.item-image-wrapper, .basic-infos .image')].find((h) => !h.closest('.items'));
+      // one logo per card: any other of ours on the pledge's own pictures goes
+      row.querySelectorAll('.hx-cc-badge').forEach((b) => { if (!b.closest('.items') && b.parentElement !== host) b.remove(); });
+      host && host.querySelectorAll(':scope > .hx-cc-badge').forEach((b, i) => { if (i) b.remove(); });
       const had = host && host.querySelector(':scope > .hx-cc-badge');
       if (!on || !host) { if (had) had.remove(); return; }
       ccCards.add(li);
@@ -1313,7 +1322,12 @@
             const total = inStore.length + extraOwn;
             // paints of the set that you have, but in a pledge that isn't among these cards
             const elsewhere = (ownedBySet.get(k) || [])
-              .filter(({ owner }) => !owner || !l.includes(owner.li))
+              .filter(({ x, owner }) => {
+                if (owner && l.includes(owner.li)) return false;
+                // (not when one of this group's own cards has it: the same paint shown twice)
+                const w = words(x.name);
+                return !l.some((li) => namesOf(li).some((n) => has(n, w)));
+              })
               .map(({ x, owner }) => ({ ...x, where: owner ? owner.label : '' }));
             return [label, l, null, miss, { have: total - miss.length, total, owned: ownedShips.has(k), ownedBy: ownedShips.get(k) }, false, elsewhere];
           })
