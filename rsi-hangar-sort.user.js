@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.48.3
+// @version      1.48.4
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -573,7 +573,9 @@
       // you have it, but in a pledge that isn't shown here (a pack, a ship package, or filtered away)
       li.classList.add('hx-elsewhere');
       tag.textContent = 'Owned';
-      pr.textContent = x.where ? `From package: ${x.where}` : 'In your hangar';
+      // (a pledge of its own that isn't on the page - filtered away - is not a package)
+      const own = x.where && normName(x.where).replace(/^(paints?|skins?)\s+/, '') === normName(x.name);
+      pr.textContent = !x.where ? 'In your hangar' : own ? 'Your own pledge (not in this view)' : `From package: ${x.where}`;
       // ▷ like on RSI's cards: opens the pledge it is in
       if (x.where) {
         const open = document.createElement('a');
