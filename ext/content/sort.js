@@ -1159,7 +1159,14 @@
         : m === 'events' ? 'Also show the Twitch drops you didn\'t get (grey cards)' : 'Also list every set you have none of (grey, folded)';
       et.querySelector('.tag').classList.toggle('on', m === 'events' ? showEvMissing() : showEmpty());
       const nt = fa.querySelector('.hx-noship-toggle');
-      if (nt) { nt.style.display = m === 'ships' ? '' : 'none'; nt.querySelector('.tag').classList.toggle('on', showNoShip()); }
+      if (nt) {
+        nt.style.display = m === 'ships' ? '' : 'none';
+        nt.querySelector('.tag').classList.toggle('on', showNoShip());
+        // (what "your ships" are read from, so a wrong "you don't own this ship" can be told apart from a slow read)
+        const nShips = new Set((hangarList || []).flatMap((p) => p.ships || [])).size;
+        const t = `Only the ships you have paints for but don't own - your ships are read from the hangar: ${hangarList ? `${hangarList.length} pledges, ${nShips} different ships` : 'still reading…'}`;
+        if (nt.title !== t) nt.title = t;
+      }
     }
     const cc = xplorSelect() && ccOn();
     if (ccNames === null) loadConcierge(); // also for the logo on Chairman's cards
@@ -1188,7 +1195,9 @@
       const ships = m === 'ships'; // "Skins per ship": the same as "Complete sets", grouped by ship instead of set
       // a ship's key: "F8C Lightning" and "F8 Lightning" (F7A/F7C, C8X/C8R, 600i) are one ship's paints
       // ... and a word's letters in order, so the store's misspelt "Tumrbil Cyclone" is the same ship as "Tumbril Cyclone"
-      const keyOf = (n) => ships ? setKey(n).split(' ').map((t) => t.replace(/^([a-z]*\d+)[a-z]$/, '$1'))
+      // ... and without the maker's name: the store's "Aegis Vanguard" paints are for the hangar's "Vanguard Warden"
+      const MAKERS = /^(aegis|anvil|aopoa|argo|banu|crusader|drake|esperia|gatac|greycat|kruger|misc|mirai|origin|rsi|tumbril|tumrbil|consolidated|outland|cnou|roberts|space|industries|vanduul|krig)$/;
+      const keyOf = (n) => ships ? setKey(n).split(' ').filter((t, i, all) => !MAKERS.test(t) || all.length < 2).map((t) => t.replace(/^([a-z]*\d+)[a-z]$/, '$1'))
         .map((t) => (/^[a-z]{5,}$/.test(t) ? [...t].sort().join('') : t)).sort().join(' ') : setKey(n);
       let bySet = new Map();
       const rest = [];
