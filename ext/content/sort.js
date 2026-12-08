@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.45.1
+// @version      1.45.2
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -1231,7 +1231,8 @@
       const MAKERS = /^(aegis|anvil|aopoa|argo|banu|crusader|drake|esperia|gatac|greycat|kruger|misc|mirai|origin|rsi|tumbril|tumrbil|consolidated|outland|cnou|roberts|space|industries|vanduul|krig)$/;
       // ... and Origin's series as one: "135c", "125a", "100i" are the store's "100 Series" (they share the paints)
       const SERIES = { 100: '100', 125: '100', 135: '100', 300: '300', 315: '300', 325: '300', 350: '300' };
-      const keyOf = (n) => ships ? setKey(n).split(' ').filter((t, i, all) => (!MAKERS.test(t) && t !== 'series') || all.length < 2).map((t) => t.replace(/^([a-z]*\d+)[a-z]$/, '$1'))
+      // ... and without accents: the store's "San'tok.yāi" and "San'tok.yai" are one ship
+      const keyOf = (n) => ships ? setKey((n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')).split(' ').filter((t, i, all) => (!MAKERS.test(t) && t !== 'series') || all.length < 2).map((t) => t.replace(/^([a-z]*\d+)[a-z]$/, '$1'))
         .map((t) => SERIES[t] || t)
         .map((t) => (/^[a-z]{5,}$/.test(t) ? [...t].sort().join('') : t)).sort().join(' ') : setKey(n);
       let bySet = new Map();
