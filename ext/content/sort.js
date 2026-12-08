@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.45.2
+// @version      1.45.3
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -1184,7 +1184,7 @@
       const et = fa.querySelector('.hx-empty-toggle');
       et.style.display = m === 'sets-only' || m === 'ships' || m === 'events' ? '' : 'none';
       // only when it changes: writing it on every sort was itself a change on the page, which sorted again (a loop)
-      const label = m === 'ships' ? "Ships I don't have" : m === 'events' ? "Items I don't have" : "Sets I don't have";
+      const label = m === 'ships' ? (showNoShip() ? "Only ships I don't own" : "Ships I don't have") : m === 'events' ? "Items I don't have" : "Sets I don't have";
       const lt = et.querySelector('.text');
       if (lt && lt.textContent !== label) lt.textContent = label;
       // Per ship it has three steps: off, on (cyan: also the ships you have nothing of), red (only the ships you
