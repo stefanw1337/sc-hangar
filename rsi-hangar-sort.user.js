@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.53.0
+// @version      1.53.1
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -229,7 +229,18 @@
     const ship = parts.slice(0, -1).join(' ').trim();
     return /[a-z]/i.test(ship) ? ship : null;
   }
+  // Only paints go in a set or a ship's group: a pledge with a paint in it ("Asgard - 2955 Best in Show Rewards" has
+  // the paint and a pennant), not a poster, pennant or model that shares the set's name
+  const PAINT_WORD = /\b(paints?|livery|liveries|skins?)\b/i;
+  function hasPaint(li) {
+    const hidden = li.querySelector(':scope > .row input.js-pledge-name');
+    const h3 = li.querySelector(':scope > .row .title-col h3');
+    if (PAINT_WORD.test((hidden && hidden.value) || (h3 && h3.textContent) || '')) return true;
+    return [...li.querySelectorAll(':scope > .row .items .item')].some((it) => /^skins?$/i.test(((it.querySelector('.kind') || {}).textContent || '').trim())
+      || PAINT_WORD.test((it.querySelector('.title') || {}).textContent || ''));
+  }
   function shipOf(li) {
+    if (!hasPaint(li)) return null;
     // what is inside counts first: RSI's pledge "MTC - Moonstone Paint" contains "MXC - Moonstone Paint"
     // (only for a paint pledge: a ship package with a paint in it stays where it was)
     const hidden = li.querySelector(':scope > .row input.js-pledge-name');
@@ -240,6 +251,7 @@
     return inside.length && new Set(inside.map((n) => n.toLowerCase())).size === 1 ? inside[0] : own;
   }
   function setOf(li) {
+    if (!hasPaint(li)) return null;
     const hidden = li.querySelector(':scope > .row input.js-pledge-name');
     const h3 = li.querySelector(':scope > .row .title-col h3');
     return setOfName((hidden && hidden.value) || (h3 && h3.textContent) || '');
@@ -315,7 +327,7 @@
       .map((x) => ({ name: x.name, url: x.url, img: x.img, cents: x.cents, onSale: true, cc: true }));
     const seen = new Set();
     let list = [...c.items, ...ccPaints].map((x) => ({ ...x, set: setOfName(x.name) }))
-      .filter((x) => x.set && !seen.has(normName(x.name)) && seen.add(normName(x.name)));
+      .filter((x) => x.set && PAINT_WORD.test(x.name) && !seen.has(normName(x.name)) && seen.add(normName(x.name)));
     // A paint the store has renamed ("Hercules - Cerberus Paint" is now "Hercules Starlifter - Cerberus Paint"): the
     // old name kept as "not for sale" is the same paint - it went in twice, and the set said "complete: 2" for one
     const split = (n) => { const i = n.lastIndexOf(' - '); return i < 0 ? null : { ship: new Set(normName(n.slice(0, i)).split(' ').filter(Boolean)), paint: normName(n.slice(i + 3)) }; };
@@ -335,7 +347,7 @@
     HX_KNOWN_IMG = new Map(list.filter((x) => x.img).map((x) => [normName(x.name), x.img]));
     (await loadBuyback()).forEach((b) => {
       const set = setOfName(b.name);
-      if (!set) return;
+      if (!set || !PAINT_WORD.test(b.name)) return; // (a paint, not the set's pennant or poster)
       // (also under another name for the same ship: "Hercules Starlifter - Timberline Paint" in the Buy Back list is
       // the store's "Hercules - Timberline Paint")
       const me = split(b.name);
@@ -1716,6 +1728,7 @@
         const packExtra = new Map(); // key -> Map(name -> { name, where })
         const packLabel = new Map();
         pledges.forEach((p) => (p.raw || []).slice(1).forEach((r) => {
+          if (!PAINT_WORD.test(r)) return; // (a pennant or poster in the pack is not a paint)
           const g = ships ? shipOfName(r) : setOfName(r);
           if (!g) return;
           const k = canon(keyOf(g));
