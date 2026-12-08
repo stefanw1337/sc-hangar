@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.52.1
+// @version      1.52.2
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -740,7 +740,8 @@
     } else a.append(pic, t, pr, btn);
     li.appendChild(a);
     // ☆ only on a paint you don't have (not on Owned, Duplicate or pack cards)
-    if (!x.packCard && !x.dupOf && x.where === undefined) wishStar(li, x);
+    // (also on a Buy Back pack's card: the pack goes on the wishlist)
+    if (!x.dupOf && x.where === undefined) wishStar(li, x);
     li.addEventListener('click', (e) => e.stopPropagation()); // not a pledge: keep HangarXPLOR's selecting out of it
     ul0().appendChild(li);
     return li;
@@ -1803,6 +1804,17 @@
           const k = normName(x.name);
           return wishSet.has(k) && !wishSeen.has(k) && wishSeen.add(k);
         }).map((x) => ({ ...x, inPackAbove: false, packLi: null, inWish: true })) : [];
+        // ... and the Buy Back packs on it (☆ on a pack's card), with how many of their paints you're missing
+        if (wishSet.size) {
+          const packs = new Map();
+          groups.flatMap((g) => g[3] || []).forEach((x) => {
+            if (!x.inPack || !x.buyback || x.onSale !== false || !wishSet.has(normName(x.inPack))) return;
+            const p = packs.get(x.inPack) || { name: x.inPack, img: x.packImg || x.img, url: x.buyback, buyback: x.buyback, onSale: false, packCard: 0, inWish: true, seen: new Set() };
+            if (!p.seen.has(normName(x.name))) { p.seen.add(normName(x.name)); p.packCard++; }
+            packs.set(x.inPack, p);
+          });
+          packs.forEach((p) => { if (!wishSeen.has(normName(p.name))) { wishSeen.add(normName(p.name)); wished.unshift(p); } });
+        }
         // Per ship, "Paints, no ship": only the ships you have paints for but don't own
         // Per ship: no light - the ships you own; blue - all; red - only the ships you have paints for but don't own
         if (ships && showNoShip()) groups = groups.filter((g) => g[4] && g[4].have > 0 && !g[4].owned);
