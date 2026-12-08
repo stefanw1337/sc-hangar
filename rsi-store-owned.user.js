@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Store – Owned labels & New/Limited first
 // @namespace    stefanw1337
-// @version      1.10.8
+// @version      1.10.9
 // @description  Marks store items you already own with an "Owned" label, so you don't buy them twice,
 //               (a faded label when you have the ship with other insurance or paint),
 //               and shows "New" items first, then "Limited" ones - across ALL pages of a store category.
@@ -569,13 +569,17 @@
     document.body.appendChild(box);
     const look = async () => {
       try {
-        const d = await gql('ExpressCart', 'query ExpressCart($storeFront: String) { store(name: $storeFront) { expressCart { id lineItems { id qty sku { id title } } } cart { lineItemsQties } } }');
+        const d = await gql('ExpressCart', 'query ExpressCart($storeFront: String) { store(name: $storeFront) { expressCart { id lineItems { id qty sku { id title } } } cart { lineItemsQties isBuyBack } } }');
         const ex = (d && d.store && d.store.expressCart && d.store.expressCart.lineItems) || [];
         const n = (d && d.store && d.store.cart && d.store.cart.lineItemsQties) || 0;
+        // a cart marked as a buy-back takes only that one buy-back: anything else is "Invalid Buy-Back SKU"
+        const bb = !!(d && d.store && d.store.cart && d.store.cart.isBuyBack);
         info.textContent = '';
         const b = document.createElement('b');
-        b.textContent = ex.length ? `Hidden in the cart: ${ex.map((x) => (x.sku && x.sku.title) || 'an item').join(', ')}` : 'Nothing hidden in the cart';
+        b.textContent = bb ? 'Your cart is stuck as a buy-back cart - that is what gives "Invalid Buy-Back SKU". Empty it:'
+          : ex.length ? `Hidden in the cart: ${ex.map((x) => (x.sku && x.sku.title) || 'an item').join(', ')}` : 'Nothing hidden in the cart';
         info.append(b, document.createTextNode(` · ${n} item${n === 1 ? '' : 's'} in the cart itself`));
+        if (bb) box.style.borderColor = '#e8a54a';
       } catch (e) { info.textContent = 'Could not read the cart'; }
     };
     look();
