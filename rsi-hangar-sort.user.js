@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.50.0
+// @version      1.51.0
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -142,6 +142,11 @@
     li.hx-missing .hx-miss-pic img { width: 100%; aspect-ratio: 16 / 9; height: auto; object-fit: cover; display: block; background: #0b1218; }
     /* click the picture: the full-size viewer (as on RSI's own cards) */
     li.hx-missing .hx-miss-pic, li.hx-missing .hx-miss-pic *, .hx-pw-pic { cursor: zoom-in !important; }
+    /* paint wishlist */
+    li.hx-missing .hx-wish { position: absolute; top: 12px; left: 16px; z-index: 7; font-size: 22px; line-height: 1; color: #9fb3c8; cursor: pointer; text-decoration: none; text-shadow: 0 1px 3px #000; }
+    li.hx-missing .hx-wish:hover { color: #ffd34d; }
+    li.hx-missing .hx-wish.on { color: #ffd34d; }
+    ul.list-items > li.hx-missing.hx-wished { opacity: 1; filter: none; border-color: rgba(255, 211, 77, .55); }
     li.hx-missing .hx-miss-pic:not(:has(img))::before { content: ''; display: block; aspect-ratio: 16 / 9; background: #0b1218; }
     li.hx-missing .hx-miss-title, li.hx-missing .hx-miss-price, li.hx-missing a > .hx-miss-btn, li.hx-missing .hx-miss-btns { margin-left: 11px; margin-right: 11px; }
     li.hx-missing .hx-miss-tag { position: absolute; top: 11px; right: 11px; padding: 3px 10px 4px 14px; /* on the picture's corner */
@@ -529,6 +534,27 @@
     return parts.join(' - ');
   };
   // A faint card for a paint of the set that you don't have, with a link to it in the store
+  // A wishlist of paints you don't have: ☆ on a Missing card; the wished ones are also listed in a group at the top
+  const PAINT_WISH_KEY = 'hx-paint-wish';
+  const paintWishes = () => { try { return new Set(JSON.parse(localStorage.getItem(PAINT_WISH_KEY) || '[]')); } catch { return new Set(); } };
+  function wishStar(li, x) {
+    const on = paintWishes().has(normName(x.name));
+    const star = document.createElement('a');
+    star.className = 'hx-wish' + (on ? ' on' : '');
+    star.textContent = on ? '★' : '☆';
+    star.title = on ? 'On your paint wishlist - click to take it off' : 'Add to your paint wishlist';
+    star.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const w = paintWishes();
+      const k = normName(x.name);
+      if (w.has(k)) w.delete(k); else w.add(k);
+      try { localStorage.setItem(PAINT_WISH_KEY, JSON.stringify([...w])); } catch { /* ignore */ }
+      apply();
+    });
+    li.classList.toggle('hx-wished', on);
+    li.appendChild(star);
+  }
   function missingCard(x, order) {
     const li = document.createElement('li');
     li.className = 'hx-missing';
@@ -641,11 +667,14 @@
       row.append(link(x.url, 'Buy in store ↗', ''), link(x.buyback, 'Buy back ↗', 'hx-btn-buyback'));
       li.appendChild(a);
       li.appendChild(row);
+      wishStar(li, x);
       li.addEventListener('click', (e) => e.stopPropagation());
       ul0().appendChild(li);
       return li;
     } else a.append(pic, t, pr, btn);
     li.appendChild(a);
+    // ☆ only on a paint you don't have (not on Owned, Duplicate or pack cards)
+    if (!x.packCard && !x.dupOf && x.where === undefined) wishStar(li, x);
     li.addEventListener('click', (e) => e.stopPropagation()); // not a pledge: keep HangarXPLOR's selecting out of it
     ul0().appendChild(li);
     return li;
@@ -1701,6 +1730,13 @@
           groups.sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base', numeric: true }));
         }
         const grouped = new Set(groups.flatMap(([, l]) => l)); // (cards a filter below takes away are hidden, not "Not one ship")
+        // the paints on your wishlist that you still don't have (from every group, before the filters below)
+        const wishSet = paintWishes();
+        const wishSeen = new Set();
+        const wished = wishSet.size ? groups.flatMap((g) => g[3] || []).filter((x) => {
+          const k = normName(x.name);
+          return wishSet.has(k) && !wishSeen.has(k) && wishSeen.add(k);
+        }).map((x) => ({ ...x, inPackAbove: false })) : [];
         // Per ship, "Paints, no ship": only the ships you have paints for but don't own
         // Per ship: no light - the ships you own; blue - all; red - only the ships you have paints for but don't own
         if (ships && showNoShip()) groups = groups.filter((g) => g[4] && g[4].have > 0 && !g[4].owned);
@@ -1715,6 +1751,7 @@
             : [g[0], g[1], g[2], (g[3] || []).filter((x) => hit(x.name)), g[4], g[5], (g[6] || []).filter((x) => hit(x.name))]))
             .filter((g) => g[1].length || (g[3] && g[3].length) || (g[6] && g[6].length));
         }
+        if (wished.length) groups.unshift(['★ Wishlist', [], null, wished, null, false]);
         if (groups.length) {
           // what isn't part of a set (kits, bundles, single paints) last, in one group sorted by colour
           const imgOf = (li) => {

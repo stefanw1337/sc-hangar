@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Store – Owned labels & New/Limited first
 // @namespace    stefanw1337
-// @version      1.11.1
+// @version      1.12.0
 // @description  Marks store items you already own with an "Owned" label, so you don't buy them twice,
 //               (a faded label when you have the ship with other insurance or paint),
 //               and shows "New" items first, then "Limited" ones - across ALL pages of a store category.
@@ -368,6 +368,8 @@
     .hx-allgrid .c-skuCard.hx-unavailable { opacity: .4; filter: grayscale(.7); }
     /* "Hide Warbond": the cards with the store's Warbond tag */
     html.hx-hide-wb .c-skuCard.hx-wb { display: none !important; }
+    .hx-wishtag { position: absolute; top: 8px; left: 8px; z-index: 5; padding: 2px 8px; border-radius: 3px; background: #ffd34d; color: #1a1206;
+      font: 700 11px/1.5 system-ui, sans-serif; pointer-events: auto; }
     .hx-allbar button.hx-wb-btn.hx-on { border-color: #e8a54a; color: #e8a54a; }
     /* the cart page: empty the cart, also what RSI keeps in it but doesn't show (a buy-back) */
     .hx-cartfix { position: fixed; top: 96px; right: 24px; z-index: 9999; max-width: 340px; padding: 12px 14px; background: #0b2033;
@@ -651,6 +653,26 @@
       try { await gql('ClearExpressCartMutation', 'mutation ClearExpressCartMutation($storeFront: String) { tycoon_expressCart_clear(storeFront: $storeFront) }'); out.push('hidden items'); } catch (e) { console.warn('[hx-store] clear express cart', e); }
       btn.textContent = out.length ? `Emptied (${out.join(' and ')}) - reloading` : 'Could not empty it - log out and in instead';
       if (out.length) setTimeout(() => location.reload(), 1200);
+    });
+  }
+  // Paints on your wishlist (☆ on the hangar's Missing cards): marked in the store
+  function markWished() {
+    let w;
+    try { w = new Set(JSON.parse(localStorage.getItem('hx-paint-wish') || '[]')); } catch { w = new Set(); }
+    document.querySelectorAll('.c-skuCard').forEach((card) => {
+      const t = card.querySelector('.c-skuCard__skuTitle');
+      const n = t ? normName(t.textContent).replace(/^(paints?|skins?)\s+/, '') : '';
+      const on = !!n && w.has(n);
+      const host = card.querySelector('.c-skuCard__imageContainer') || (card.querySelector('img') && card.querySelector('img').parentElement);
+      const had = host && host.querySelector(':scope > .hx-wishtag');
+      if (on && host && !had) {
+        const b = document.createElement('span');
+        b.className = 'hx-wishtag';
+        b.textContent = '★ Wishlist';
+        b.title = 'On your paint wishlist (☆ on the hangar\'s Missing cards)';
+        host.classList.add('hx-owned-host');
+        host.appendChild(b);
+      } else if (!on && had) had.remove();
     });
   }
   // "Hide Warbond" on every store listing (off unless switched on)
@@ -1008,7 +1030,7 @@
   new MutationObserver((muts) => {
     menuBanner();
     if (muts.every((m) => m.target.closest && m.target.closest('.hx-allgrid, .hx-allbar, .hx-ccbar, .hx-cc-menu, .hx-cartfix'))) return;
-    clearTimeout(t); t = setTimeout(() => { render(); scan(); packScan(); sortCards(); markWarbond(); cartFix(); }, 400);
+    clearTimeout(t); t = setTimeout(() => { render(); scan(); packScan(); sortCards(); markWarbond(); markWished(); cartFix(); }, 400);
   })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
   render();
@@ -1016,6 +1038,7 @@
   packScan();
   sortCards();
   markWarbond();
+  markWished();
   cartFix();
   }
 })();
