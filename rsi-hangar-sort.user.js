@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.45.0
+// @version      1.45.1
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -2028,9 +2028,14 @@
     if (!box || !inner || !cards) return;
     if (getComputedStyle(box).position !== 'fixed') { box.style.removeProperty('transform'); box.style.removeProperty('clip-path'); return; }
     const cur = parseFloat((getComputedStyle(box).transform.match(/matrix\(([^,]+)/) || [])[1]) || 1;
-    // where the cards start: the first card drawn (the list itself can start further left, under the box)
-    const card = [...cards.querySelectorAll(':scope > li')].find((li) => li.getBoundingClientRect().width > 0);
-    const br = box.getBoundingClientRect(), ir = inner.getBoundingClientRect(), cr = (card || cards).getBoundingClientRect();
+    // where the cards start: the leftmost card drawn (the list itself can start further left, under the box). Not the
+    // first in the page: the groups put cards in another order than the page's, so that one can be in the 2nd column
+    let card = null;
+    cards.querySelectorAll(':scope > li').forEach((li) => {
+      const r = li.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && (!card || r.left < card.left)) card = r;
+    });
+    const br = box.getBoundingClientRect(), ir = inner.getBoundingClientRect(), cr = card || cards.getBoundingClientRect();
     if (!ir.width || !cr.width) return;
     const off = (ir.left - br.left) / cur, w = ir.width / cur;
     const H = br.height / cur, t0 = (ir.top - br.top) / cur; // the panel's height, and where the box starts in it
