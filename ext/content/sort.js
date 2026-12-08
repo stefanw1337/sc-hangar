@@ -90,6 +90,7 @@
       font: 600 12px/1.3 system-ui, sans-serif; color: #0b1520; background: #25e4ff; border-radius: 3px; }
     ul.list-items > li.hx-set-head.hx-empty-set { color: #56657a; border-bottom-color: rgba(86, 101, 122, .3); }
     ul.list-items > li.hx-set-head.hx-empty-set small { color: #56657a; }
+    ul.list-items > li.hx-set-head small .hx-no-ship { color: #e8a54a; }
     ul.list-items > li.hx-set-head {
       grid-column: 1 / -1 !important; display: block !important; list-style: none; margin: 10px 0 -4px !important;
       padding: 0 4px !important; border-bottom: 1px solid rgba(37, 228, 255, .25);
@@ -1098,6 +1099,13 @@
     h.appendChild(document.createTextNode(text));
     const small = document.createElement('small');
     small.textContent = setCount ? (setCount.have >= setCount.total ? `(complete: ${setCount.total})` : `(you have ${setCount.have} of ${setCount.total})`) : `(${count})`;
+    // Per ship: paints for a ship you don't own
+    if (setCount && setCount.owned === false && setCount.have > 0 && mode() === 'ships') {
+      const ns = document.createElement('span');
+      ns.className = 'hx-no-ship';
+      ns.textContent = "you don't own this ship";
+      small.append(' · ', ns);
+    }
     h.appendChild(small);
     const show = (fold) => {
       h.classList.toggle('hx-folded', fold);
@@ -1147,6 +1155,8 @@
       et.title = m === 'ships' ? 'Also list every ship you have no paint for and don\'t own (grey, folded)'
         : m === 'events' ? 'Also show the Twitch drops you didn\'t get (grey cards)' : 'Also list every set you have none of (grey, folded)';
       et.querySelector('.tag').classList.toggle('on', m === 'events' ? showEvMissing() : showEmpty());
+      const nt = fa.querySelector('.hx-noship-toggle');
+      if (nt) { nt.style.display = m === 'ships' ? '' : 'none'; nt.querySelector('.tag').classList.toggle('on', showNoShip()); }
     }
     const cc = xplorSelect() && ccOn();
     if (ccNames === null) loadConcierge(); // also for the logo on Chairman's cards
@@ -1174,7 +1184,9 @@
     if (m === 'set' || m === 'sets-only' || m === 'ships') {
       const ships = m === 'ships'; // "Skins per ship": the same as "Complete sets", grouped by ship instead of set
       // a ship's key: "F8C Lightning" and "F8 Lightning" (F7A/F7C, C8X/C8R, 600i) are one ship's paints
-      const keyOf = (n) => ships ? setKey(n).split(' ').map((t) => t.replace(/^([a-z]*\d+)[a-z]$/, '$1')).sort().join(' ') : setKey(n);
+      // ... and a word's letters in order, so the store's misspelt "Tumrbil Cyclone" is the same ship as "Tumbril Cyclone"
+      const keyOf = (n) => ships ? setKey(n).split(' ').map((t) => t.replace(/^([a-z]*\d+)[a-z]$/, '$1'))
+        .map((t) => (/^[a-z]{5,}$/.test(t) ? [...t].sort().join('') : t)).sort().join(' ') : setKey(n);
       let bySet = new Map();
       const rest = [];
       lis.forEach((li) => {
@@ -1311,6 +1323,8 @@
           });
           groups.sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base', numeric: true }));
         }
+        // Per ship, "Paints, no ship": only the ships you have paints for but don't own
+        if (ships && showNoShip()) groups = groups.filter((g) => g[4] && g[4].have > 0 && !g[4].owned);
         // Searching: only the cards (and groups) that match; a group whose own name matches keeps all its cards
         const q = searchWords();
         if (q.length) {
@@ -1655,6 +1669,17 @@
     setTimeout(show, 0);
     apply();
   }, true);
+  // Per ship: only the ships you have paints for but don't own (off unless switched on)
+  const NOSHIP_KEY = 'hx-sort-paints-no-ship';
+  const showNoShip = () => localStorage.getItem(NOSHIP_KEY) === '1';
+  document.addEventListener('click', (e) => {
+    const t = e.target && e.target.closest && e.target.closest('.hx-fold-all [data-hx-noship]');
+    if (!t) return;
+    e.preventDefault();
+    e.stopPropagation();
+    try { localStorage.setItem(NOSHIP_KEY, showNoShip() ? '0' : '1'); } catch { /* ignore */ }
+    apply();
+  }, true);
   const EMPTY_KEY = 'hx-sort-empty-sets';
   const showEmpty = () => localStorage.getItem(EMPTY_KEY) === '1';
   document.addEventListener('click', (e) => {
@@ -1704,6 +1729,14 @@
     e.title = 'Also list every set you have none of (grey, folded)';
     e.dataset.hxEmpty = '1';
     box.appendChild(e);
+    // "Per ship" only: just the paints for ships you don't own
+    const n = e.cloneNode(true);
+    n.className = 'status-selector tag-wrapper hx-noship-toggle';
+    n.querySelector('.text').textContent = 'Paints, no ship';
+    n.title = "Only the ships you have paints for but don't own";
+    delete n.dataset.hxEmpty;
+    n.dataset.hxNoship = '1';
+    box.appendChild(n);
     return box;
   }
 
