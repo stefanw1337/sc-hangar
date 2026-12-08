@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.48.4
+// @version      1.49.0
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -245,6 +245,7 @@
   const normName = (t) => t.toLowerCase().replace(/[‘’´`]/g, "'").replace(/[“”]/g, '"').replace(/[^a-z0-9]+/g, ' ').trim();
   const setKey = (set) => normName(set).split(' ').sort().join(' '); // "Best in Show 2953" = "2953 Best in Show"
   let storePaints = null; // [{ name, url, img, cents, set }] or null while unknown
+  let HX_KNOWN_IMG = null; // paint name -> a picture of it (store and known paints)
   let storeLoading = false;
   async function loadStorePaints() {
     if (storeLoading) return;
@@ -323,12 +324,15 @@
     if (mode() === 'sets-only' || mode() === 'ships') apply();
     // Paints in your Buy Back list: they can be bought back, and old ones show sets the store forgot
     const byName = new Map(list.map((x) => [normName(x.name), x]));
+    HX_KNOWN_IMG = new Map(list.filter((x) => x.img).map((x) => [normName(x.name), x.img]));
     (await loadBuyback()).forEach((b) => {
       const set = setOfName(b.name);
       if (!set) return;
       const had = byName.get(normName(b.name));
       if (had) { had.buyback = b.url; return; }
-      const x = { name: b.name, url: b.url, img: b.img, cents: 0, onSale: false, buyback: b.url, inPack: b.inPack, set };
+      // (no picture of its own: the known paints', else the pack's)
+      const img = b.img || ((HX_KNOWN_IMG && HX_KNOWN_IMG.get(normName(b.name))) || '') || b.packImg || '';
+      const x = { name: b.name, url: b.url, img, cents: 0, onSale: false, buyback: b.url, inPack: b.inPack, packImg: b.packImg, set };
       byName.set(normName(b.name), x);
       list.push(x);
     });
@@ -336,8 +340,8 @@
     if (mode() === 'sets-only' || mode() === 'ships') apply();
   }
   // Your Buy Back list (read at most every 6 hours): [{ name, url, img }]
-  const BUYBACK_KEY = 'hx-buyback3'; // 3: paints inside packs get the pack's picture
-  const BB_PACKS_KEY = 'hx-buyback-packs1';
+  const BUYBACK_KEY = 'hx-buyback4'; // 4: paints inside packs: their own picture, and the pack's
+  const BB_PACKS_KEY = 'hx-buyback-packs2'; // 2: each item with its own picture, when the pack page has one
   async function loadBuyback() {
     let c = null;
     try { c = JSON.parse(localStorage.getItem(BUYBACK_KEY) || 'null'); } catch { /* ignore */ }
@@ -378,12 +382,17 @@
           const r = await pageFetch(new URL(it.url, location.origin).href, { credentials: 'include' });
           const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
           packs[it.url] = [...doc.querySelectorAll('.package-listing li')]
-            .map((li) => { const sp = li.querySelector('.info span'); return (sp ? sp.textContent : li.textContent).replace(/\s+/g, ' ').trim(); })
-            .filter((n) => n && n.length < 90);
+            .map((li) => {
+              const sp = li.querySelector('.info span');
+              const im = li.querySelector('img');
+              return { n: (sp ? sp.textContent : li.textContent).replace(/\s+/g, ' ').trim(), img: im ? new URL(im.getAttribute('src'), location.origin).href : '' };
+            })
+            .filter((o) => o.n && o.n.length < 90);
         } catch { packs[it.url] = []; }
       };
       for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(readPack)); // 4 at a time
-      packItems.forEach((it) => (packs[it.url] || []).forEach((n) => items.push({ name: n, url: it.url, img: it.img || '', inPack: it.name }))); // the pack's picture: the paint has none of its own here
+      // (the paint's own picture when the pack page has one; the pack's is kept to show the pack itself)
+      packItems.forEach((it) => (packs[it.url] || []).forEach((o) => { const n = typeof o === 'string' ? o : o.n; items.push({ name: n, url: it.url, img: (o && o.img) || '', packImg: it.img || '', inPack: it.name }); }));
       try { localStorage.setItem(BB_PACKS_KEY, JSON.stringify(packs)); } catch { /* full */ }
       try { localStorage.setItem(BUYBACK_KEY, JSON.stringify({ t: Date.now(), items })); } catch { /* full */ }
     } catch (e) {
@@ -587,6 +596,22 @@
       a.removeAttribute('href');
       a.removeAttribute('target');
       a.title = x.where ? `You have this inside "${x.where}"` : 'You have this in your hangar';
+      a.append(pic, t, pr);
+    } else if (x.packCard) {
+      // a Buy Back pack with several of this group's paints: shown once, before them
+      li.classList.add('hx-in-buyback', 'hx-bb-pack');
+      a.href = new URL(x.buyback, location.origin).href;
+      a.title = 'In your Buy Back list - open it there';
+      tag.textContent = 'Pack · in your Buy Back';
+      pr.textContent = `In your Buy Back list - ${x.packCard} of these paints are in it`;
+      btn.textContent = 'Buy back ↗';
+      a.append(pic, t, pr, btn);
+    } else if (x.buyback && x.onSale === false && x.inPackAbove) {
+      // a paint of the pack card before it
+      li.classList.add('hx-in-buyback');
+      a.href = new URL(x.buyback, location.origin).href;
+      a.title = `In "${x.inPack}" in your Buy Back list - open it there`;
+      pr.textContent = `In the pack: ${x.inPack}`;
       a.append(pic, t, pr);
     } else if (x.buyback && x.onSale === false) {
       // not in the store, but you can buy it back
@@ -1865,10 +1890,25 @@
       const isCcLi = (li) => cc && ccCards.has(li);
       real.filter(isCcLi).forEach((li) => { li.style.order = String(order++); });
       els.filter(ccX).forEach((x) => { x.li = missingCard(x, order++); });
-      ms.filter(ccX).forEach((x) => { x.li = missingCard(x, order++); });
+      // Buy Back packs with more than one of this group's paints: the pack first (once), its paints after it
+      const packCount = new Map();
+      ms.forEach((x) => { if (x.inPack && x.buyback && x.onSale === false) packCount.set(x.inPack, (packCount.get(x.inPack) || 0) + 1); });
+      const packsShown = new Set();
+      const packFirst = (x) => {
+        if (!x.inPack || (packCount.get(x.inPack) || 0) < 2 || x.onSale !== false) return;
+        x.inPackAbove = true;
+        if (packsShown.has(x.inPack)) return;
+        packsShown.add(x.inPack);
+        missingCard({ name: x.inPack, img: x.packImg || x.img, url: x.buyback, buyback: x.buyback, onSale: false, packCard: packCount.get(x.inPack) }, order++);
+      };
+      [...ms].filter((x) => x.inPack && (packCount.get(x.inPack) || 0) >= 2)
+        .sort((p, q) => p.inPack.localeCompare(q.inPack) || byPaint(p, q))
+        .forEach((x) => { packFirst(x); x.li = missingCard(x, order++); x.done = true; });
+      ms.filter((x) => !x.done && ccX(x)).forEach((x) => { x.li = missingCard(x, order++); });
       real.filter((li) => !isCcLi(li)).forEach((li) => { li.style.order = String(order++); });
       els.filter((x) => !ccX(x)).forEach((x) => { x.li = missingCard(x, order++); });
-      ms.filter((x) => !ccX(x)).forEach((x) => { x.li = missingCard(x, order++); });
+      ms.filter((x) => !x.done && !ccX(x)).forEach((x) => { x.li = missingCard(x, order++); });
+      ms.forEach((x) => { delete x.done; });
       // the heading last, so it can fold the extra cards too
       const extra = [...(elsewhere || []), ...(miss || [])];
       heading(ul, label, list.length, headOrder, dot && dot !== 'transparent' ? dot : null, list, extra.length ? extra : null, count);
