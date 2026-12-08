@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.51.0
+// @version      1.52.0
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -550,14 +550,70 @@
       const k = normName(x.name);
       if (w.has(k)) w.delete(k); else w.add(k);
       try { localStorage.setItem(PAINT_WISH_KEY, JSON.stringify([...w])); } catch { /* ignore */ }
+      // the page is drawn again (the Wishlist group at the top grows or shrinks): keep this card where it was on screen
+      const fromWish = !!x.inWish;
+      const before = li.getBoundingClientRect().top;
+      const y = window.scrollY;
       apply();
+      const sel = `ul.list-items > li.hx-missing[data-paint="${CSS.escape(k)}"]`;
+      const again = document.querySelector(fromWish ? sel + '[data-wish]' : sel + ':not([data-wish])') || document.querySelector(sel + ':not([data-wish])');
+      if (again) window.scrollBy(0, again.getBoundingClientRect().top - before);
+      else window.scrollTo(0, y);
     });
     li.classList.toggle('hx-wished', on);
     li.appendChild(star);
   }
+  // A paint's own picture from the Star Citizen Wiki, for paints with none here (inside a Buy Back pack, the pack's
+  // picture is all RSI gives): its files are named "<Ship>_<Paint>_in_space_-_Isometric.jpg", stored under the
+  // first characters of the name's md5
+  function md5(str) {
+    const s = unescape(encodeURIComponent(str));
+    const K = [], r = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+    for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) >>> 0;
+    const n = ((s.length + 8) >> 6) + 1, w = new Array(n * 16).fill(0);
+    for (let i = 0; i < s.length; i++) w[i >> 2] |= s.charCodeAt(i) << ((i % 4) * 8);
+    w[s.length >> 2] |= 0x80 << ((s.length % 4) * 8);
+    w[n * 16 - 2] = s.length * 8;
+    let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+    for (let j = 0; j < w.length; j += 16) {
+      let a = a0, b = b0, c = c0, d = d0;
+      for (let i = 0; i < 64; i++) {
+        let f, g;
+        if (i < 16) { f = (b & c) | (~b & d); g = i; }
+        else if (i < 32) { f = (d & b) | (~d & c); g = (5 * i + 1) % 16; }
+        else if (i < 48) { f = b ^ c ^ d; g = (3 * i + 5) % 16; }
+        else { f = c ^ (b | ~d); g = (7 * i) % 16; }
+        const t = d; d = c; c = b;
+        const x = (a + f + K[i] + w[j + g]) >>> 0;
+        b = (b + ((x << r[(i >> 4) * 4 + (i % 4)]) | (x >>> (32 - r[(i >> 4) * 4 + (i % 4)])))) >>> 0;
+        a = t;
+      }
+      a0 = (a0 + a) >>> 0; b0 = (b0 + b) >>> 0; c0 = (c0 + c) >>> 0; d0 = (d0 + d) >>> 0;
+    }
+    return [a0, b0, c0, d0].map((v) => [0, 8, 16, 24].map((s) => ((v >>> s) & 255).toString(16).padStart(2, '0')).join('')).join('');
+  }
+  function wikiPics(name) {
+    const i = (name || '').lastIndexOf(' - ');
+    if (i < 0) return [];
+    const ship = name.slice(0, i).trim();
+    const paint = name.slice(i + 3).replace(/\s+(paint|livery|skin)$/i, '').trim();
+    if (!ship || !paint) return [];
+    // (the wiki names some by their base variant: "Cutlass Black Ghoulish Green")
+    const ships = [...new Set([ship, ship.split(/\s+/)[0], `${ship.split(/\s+/)[0]} Black`])];
+    const out = [];
+    ships.forEach((sh) => ['_in_space_-_Isometric.jpg', '_-_Landed_in_hangar.jpg', '_in_space_-_Isometric.png'].forEach((end) => {
+      const f = `${sh} ${paint}`.replace(/\s+/g, '_') + end;
+      const h = md5(f);
+      const enc = encodeURIComponent(f);
+      out.push(`https://media.starcitizen.tools/thumb/${h[0]}/${h.slice(0, 2)}/${enc}/640px-${enc}.webp`);
+    }));
+    return out;
+  }
   function missingCard(x, order) {
     const li = document.createElement('li');
     li.className = 'hx-missing';
+    li.dataset.paint = normName(x.name || '');
+    if (x.inWish) li.dataset.wish = '1';
     li.style.order = String(order);
     const a = document.createElement('a');
     a.href = new URL(x.url, location.origin).href;
@@ -566,7 +622,17 @@
     a.title = x.onSale === false ? 'Not in your hangar, and not sold in the store right now' : 'Not in your hangar - open it in the store';
     const pic = document.createElement('div');
     pic.className = 'hx-miss-pic';
-    if (x.img) { const img = document.createElement('img'); img.src = x.img; img.alt = ''; img.loading = 'lazy'; pic.appendChild(img); }
+    // no picture of its own (or only its Buy Back pack's): the wiki's, if it has one; else the pack's
+    const tryWiki = !x.packCard && (!x.img || (x.packImg && x.img === x.packImg)) ? wikiPics(x.name) : [];
+    if (x.img || tryWiki.length) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      const queue = [...tryWiki, ...(x.img ? [x.img] : [])];
+      img.addEventListener('error', () => { if (queue.length) img.src = queue.shift(); else img.remove(); });
+      img.src = queue.shift();
+      pic.appendChild(img);
+    }
     if (isCCName(x.name)) pic.appendChild(ccBadge());
     const tag = document.createElement('span');
     tag.className = 'hx-miss-tag';
@@ -1374,7 +1440,7 @@
     h.appendChild(small);
     const show = (fold) => {
       h.classList.toggle('hx-folded', fold);
-      [...list, ...(extra ? extra.map((x) => x.li).filter(Boolean) : [])].forEach((li) => li.classList.toggle('hx-sort-fold', fold));
+      [...list, ...(extra ? extra.flatMap((x) => [x.li, x.packLi]).filter(Boolean) : [])].forEach((li) => li.classList.toggle('hx-sort-fold', fold));
     };
     show(isFolded(folded()));
     h.addEventListener('click', (e) => {
@@ -1736,7 +1802,7 @@
         const wished = wishSet.size ? groups.flatMap((g) => g[3] || []).filter((x) => {
           const k = normName(x.name);
           return wishSet.has(k) && !wishSeen.has(k) && wishSeen.add(k);
-        }).map((x) => ({ ...x, inPackAbove: false })) : [];
+        }).map((x) => ({ ...x, inPackAbove: false, packLi: null, inWish: true })) : [];
         // Per ship, "Paints, no ship": only the ships you have paints for but don't own
         // Per ship: no light - the ships you own; blue - all; red - only the ships you have paints for but don't own
         if (ships && showNoShip()) groups = groups.filter((g) => g[4] && g[4].have > 0 && !g[4].owned);
@@ -1937,6 +2003,7 @@
       els.filter(ccX).forEach((x) => { x.li = missingCard(x, order++); });
       // Buy Back packs with more than one of this group's paints: the pack first (once), its paints after it
       const packCount = new Map();
+      ms.forEach((x) => { delete x.packLi; });
       ms.forEach((x) => { if (x.inPack && x.buyback && x.onSale === false) packCount.set(x.inPack, (packCount.get(x.inPack) || 0) + 1); });
       const packsShown = new Set();
       const packFirst = (x) => {
@@ -1944,7 +2011,8 @@
         x.inPackAbove = true;
         if (packsShown.has(x.inPack)) return;
         packsShown.add(x.inPack);
-        missingCard({ name: x.inPack, img: x.packImg || x.img, url: x.buyback, buyback: x.buyback, onSale: false, packCard: packCount.get(x.inPack) }, order++);
+        // (kept on the first paint, so folding the group folds it too)
+        x.packLi = missingCard({ name: x.inPack, img: x.packImg || x.img, url: x.buyback, buyback: x.buyback, onSale: false, packCard: packCount.get(x.inPack) }, order++);
       };
       [...ms].filter((x) => x.inPack && (packCount.get(x.inPack) || 0) >= 2)
         .sort((p, q) => p.inPack.localeCompare(q.inPack) || byPaint(p, q))
