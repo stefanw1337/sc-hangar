@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Store – Owned labels & New/Limited first
 // @namespace    stefanw1337
-// @version      1.10.9
+// @version      1.11.0
 // @description  Marks store items you already own with an "Owned" label, so you don't buy them twice,
 //               (a faded label when you have the ship with other insurance or paint),
 //               and shows "New" items first, then "Limited" ones - across ALL pages of a store category.
@@ -459,6 +459,7 @@
     document.querySelectorAll('.hx-owned').forEach((b) => b.remove());
     document.querySelectorAll('.hx-owned-host').forEach((h) => h.classList.remove('hx-owned-host'));
     scan();
+    try { packScan(); } catch { /* defined further down; called again by the page's changes */ }
   }
   function scan() {
     if (!owned.size) return;
@@ -488,6 +489,62 @@
       const host = cardImage(el);
       if (host) addBadge(host, partial, ownedFrom.get(normName(text)), `${text} [${owned.has(normName(text)) ? 'name' : ownsPaint(text) ? 'paint' : 'ship words'}; line: ${lineText.slice(0, 40)}]`);
     }
+  }
+
+  // ----- Packs and sets (armor in parts, gear packs): "Owned" when you have every part, faded when only some -----
+  // The parts are listed on the item's own page ("Includes"); they are remembered per page, so the store's lists
+  // can mark the same pack once its page has been opened.
+  const PACK_KEY = 'hx-store-pack-parts1';
+  const packParts = () => { try { return JSON.parse(localStorage.getItem(PACK_KEY) || '{}'); } catch { return {}; } };
+  const pageKey = (u) => (u || '').replace(/^https?:\/\/[^/]+/, '').replace(/^\/[a-z]{2}(?=\/)/, '').replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase();
+  const partOwned = (n) => {
+    const k = normName(n);
+    return owned.has(k) || ownedWords.has(wordKey(k)) || ownsPaint(n) || ownedShips.has(k);
+  };
+  function packBadge(host, parts, where) {
+    const have = parts.filter(partOwned);
+    const old = host.querySelector(':scope > .hx-owned.hx-pack');
+    const want = have.length ? `${have.length}/${parts.length}` : '';
+    if (old && old.dataset.n === want) return;
+    if (old) old.remove();
+    if (!have.length) return;
+    // (a plain "Owned" from the pack's own name stays: that is the exact pledge)
+    const plain = host.querySelector(':scope > .hx-owned:not(.hx-pack)');
+    if (plain && !plain.classList.contains('hx-owned-partial')) return;
+    if (plain) plain.remove();
+    const all = have.length === parts.length;
+    host.classList.add('hx-owned-host');
+    const b = document.createElement('span');
+    b.className = 'hx-owned hx-pack' + (all ? '' : ' hx-owned-partial');
+    b.dataset.n = want;
+    b.textContent = all ? 'Owned' : `Owned ${have.length}/${parts.length}`;
+    b.title = all ? `You have every part of this (${parts.length})${where ? '' : ''}`
+      : `You have ${have.length} of its ${parts.length} parts: ${have.join(', ')}\nMissing: ${parts.filter((x) => !partOwned(x)).join(', ')}`;
+    host.appendChild(b);
+  }
+  function packScan() {
+    if (!owned.size) return;
+    // the item's own page: its "Includes" list
+    const lis = [...document.querySelectorAll('.c-pledgeListItem__content li.item')];
+    if (lis.length) {
+      const parts = [...new Set(lis.map((l) => l.textContent.replace(/\s+/g, ' ').trim()).filter((n) => n && !NOT_WORTH.test(n)))];
+      if (parts.length > 1) {
+        const k = pageKey(location.pathname);
+        const all = packParts();
+        if (JSON.stringify(all[k]) !== JSON.stringify(parts)) { all[k] = parts; try { localStorage.setItem(PACK_KEY, JSON.stringify(all)); } catch { /* full */ } }
+        const big = [...document.querySelectorAll('img')].filter((i) => i.getBoundingClientRect().width > 400 && !i.closest('.c-skuCard'))[0];
+        if (big && big.parentElement) packBadge(big.parentElement, parts);
+      }
+    }
+    // the store's lists: the cards of packs whose page has been opened
+    const known = packParts();
+    document.querySelectorAll('.c-skuCard').forEach((card) => {
+      const a = card.querySelector('a[href]');
+      const parts = a && known[pageKey(a.getAttribute('href'))];
+      if (!parts) return;
+      const img = card.querySelector('.c-skuCard__imageContainer') || card.querySelector('img') && card.querySelector('img').parentElement;
+      if (img) packBadge(img, parts);
+    });
   }
 
   // ----- "New" items first, then "Limited" ones -----
@@ -949,11 +1006,12 @@
   new MutationObserver((muts) => {
     menuBanner();
     if (muts.every((m) => m.target.closest && m.target.closest('.hx-allgrid, .hx-allbar, .hx-ccbar, .hx-cc-menu, .hx-cartfix'))) return;
-    clearTimeout(t); t = setTimeout(() => { render(); scan(); sortCards(); markWarbond(); cartFix(); }, 400);
+    clearTimeout(t); t = setTimeout(() => { render(); scan(); packScan(); sortCards(); markWarbond(); cartFix(); }, 400);
   })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
   render();
   scan();
+  packScan();
   sortCards();
   markWarbond();
   cartFix();
