@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.47.3
+// @version      1.47.4
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -530,7 +530,7 @@
       // in "Duplicates": a paint pledge whose paint you also have inside another pledge; click to go to its card
       li.classList.add('hx-elsewhere', 'hx-dup-ref');
       tag.textContent = 'Duplicate';
-      pr.textContent = `Also in: ${x.where}`;
+      pr.textContent = `Also in package: ${x.where}`;
       a.removeAttribute('href');
       a.removeAttribute('target');
       a.title = `You have this as a pledge of its own AND inside ${x.where} - click to go to its card`;
@@ -541,7 +541,7 @@
       // you have it, but in a pledge that isn't shown here (a pack, a ship package, or filtered away)
       li.classList.add('hx-elsewhere');
       tag.textContent = 'Owned';
-      pr.textContent = x.where ? `In the pledge: ${x.where}` : 'In your hangar';
+      pr.textContent = x.where ? `From package: ${x.where}` : 'In your hangar';
       // ▷ like on RSI's cards: opens the pledge it is in
       if (x.where) {
         const open = document.createElement('a');
@@ -1458,7 +1458,7 @@
           if (!row) return;
           const note = document.createElement('div');
           note.className = 'hx-also-in';
-          note.textContent = `Also in: ${where.join(', ')}`;
+          note.textContent = `Also in package: ${where.join(', ')}`;
           note.title = `You have this paint here AND in ${where.length > 1 ? 'these pledges' : 'this pledge'}: ${where.join(', ')} - a duplicate`;
           row.appendChild(note);
         });
