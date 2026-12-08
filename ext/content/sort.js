@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.47.9
+// @version      1.48.0
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -1327,7 +1327,45 @@
 
   // A mistake in one mode must never leave the list half sorted with `busy` stuck on
   function apply() {
+    try { fixXplorKinds(); } catch (e) { console.info('[hx-sort] kinds', e && e.message); }
     try { applyInner(); } catch (e) { console.warn('[hx-sort] sorting failed', e); busy = false; }
+  }
+  // HangarXPLOR's type filter (Equipment, Paints ...) goes by each item's kind, and RSI lists many items without one:
+  // new armor and suits ("Mirai Racing Suit", "Quirinus Tech Artimex 'Canuto' Gear Pack"), paints inside packs. Those
+  // pledges were under no type. The kind is guessed from the item's name (as newer HangarXPLOR versions do) and
+  // HangarXPLOR's list is drawn again.
+  const KIND_GUESS = [
+    ['skin', /\b(paints?|livery|liveries|skins?)\b/i],
+    ['equipment', /\b(helmets?|head ?gear|mask|hood|core|arms|legs|backpack|undersuit|armou?r|suit|jumpsuit|outfit|uniform|vest|jacket|coat|sweater|shirt|t-shirt|pants|boots?|gloves?|hat|rifle|pistol|smg|shotgun|sniper|lmg|crossbow|knife|grenade|magazine|ammo|optic|scope|multi-?tool|medical device|attachment|canister)\b/i],
+    ['decoration', /\b(model|hologram|poster|trophy|statue|plush|plushie|figurine|painting|plant|flag|rug|lamp|coin|chair|bed|display|skull)\b/i],
+  ];
+  function fixXplorKinds() {
+    const H = pageWin.HangarXPLOR;
+    const inv = H && H._inventory;
+    if (!inv || !inv.length) return;
+    let changed = 0;
+    for (let i = 0; i < inv.length; i++) {
+      const raw = inv[i];
+      if (!raw || raw.hxKinds) continue;
+      let el = raw.querySelector ? raw : (raw[0] && raw[0].querySelector ? raw[0] : null);
+      const f = raw.filters || (el && el.filters);
+      if (!el || !f) continue;
+      raw.hxKinds = 1;
+      if (typeof XPCNativeWrapper === 'function') el = XPCNativeWrapper(el);
+      const n = { skin: 0, equipment: 0, decoration: 0 };
+      el.querySelectorAll('.items .item').forEach((it) => {
+        if (it.querySelector('.kind')) return; // RSI gave it a kind: HangarXPLOR has it already
+        const t = ((it.querySelector('.title') || {}).textContent || '').trim();
+        const g = KIND_GUESS.find(([, re]) => re.test(t));
+        if (g) n[g[0]]++;
+      });
+      if (n.equipment && !f.has_equipment) { f.has_equipment = true; f.is_equipment = n.equipment === 1; changed++; }
+      // (only equipment: a pack's paints without a kind would put the whole pack under Paints)
+    }
+    if (changed && typeof H.Render === 'function') {
+      console.info(`[hx-sort] gave HangarXPLOR ${changed} missing kinds (items RSI lists without one)`);
+      try { H.Render(); } catch (e) { console.info('[hx-sort] HangarXPLOR redraw', e && e.message); }
+    }
   }
   function applyInner() {
     const ul = document.querySelector('ul.list-items');
