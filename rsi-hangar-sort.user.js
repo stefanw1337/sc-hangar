@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.47.8
+// @version      1.47.9
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -133,6 +133,8 @@
     .hx-pw-t { padding: 8px 10px 2px; color: #dfe9f2; font-size: 13px; text-transform: uppercase; }
     .hx-pw-k { padding: 0 10px 8px; color: #25e4ff; font-size: 12px; font-style: italic; }
     .hx-pw-item.hx-pw-this { border-color: #25e4ff; box-shadow: 0 0 8px rgba(37, 228, 255, .5); }
+    .hx-pw-fold { margin-top: 22px; }
+    .hx-pw-fold > summary { cursor: pointer; color: #25e4ff; font-size: 15px; margin-bottom: 14px; }
     .hx-pw-more { display: inline-block; margin-top: 16px; padding: 6px 14px; border: 1px solid #25e4ff; color: #25e4ff !important; cursor: pointer;
       font: 600 13px/1.2 'Electrolize', system-ui, sans-serif; text-transform: uppercase; letter-spacing: .5px; text-decoration: none; }
     li.hx-missing a { display: block; color: #9fb3c8; text-decoration: none; }
@@ -674,6 +676,11 @@
       if (own.length && own.length < list.length) {
         sub.textContent = `${own.length} ${ship} paint${own.length > 1 ? 's' : ''} in this package (of ${items.length} items)`;
         grid.classList.add('hx-pw-big');
+        // the rest of the package, folded shut
+        const rest = list.filter((it) => !mine(it));
+        more.className = 'hx-pw-rest';
+        more.dataset.n = String(rest.length);
+        more.rest = rest;
         list = own;
       }
     }
@@ -695,7 +702,18 @@
     };
     list.forEach(add);
     box.append(x, h, sub, grid);
-    if (more.className) box.appendChild(more);
+    if (more.className) {
+      const d = document.createElement('details');
+      d.className = 'hx-pw-fold';
+      const sm = document.createElement('summary');
+      sm.textContent = `The rest of the package (${more.rest.length} items)`;
+      const g2 = document.createElement('div');
+      g2.className = 'hx-pw-grid';
+      d.append(sm, g2);
+      // filled when opened (122 pictures not loaded for nothing)
+      d.addEventListener('toggle', () => { if (d.open && !g2.childElementCount) { const keep = grid; more.rest.forEach((it) => { add(it); g2.appendChild(keep.lastElementChild); }); } });
+      box.appendChild(d);
+    }
     back.appendChild(box);
     const close = () => { back.remove(); document.removeEventListener('keydown', esc, true); };
     const esc = (e) => { if (e.key === 'Escape') close(); };
