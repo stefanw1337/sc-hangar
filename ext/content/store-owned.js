@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Store – Owned labels & New/Limited first
 // @namespace    stefanw1337
-// @version      1.11.0
+// @version      1.11.1
 // @description  Marks store items you already own with an "Owned" label, so you don't buy them twice,
 //               (a faded label when you have the ship with other insurance or paint),
 //               and shows "New" items first, then "Limited" ones - across ALL pages of a store category.
@@ -533,7 +533,9 @@
         const all = packParts();
         if (JSON.stringify(all[k]) !== JSON.stringify(parts)) { all[k] = parts; try { localStorage.setItem(PACK_KEY, JSON.stringify(all)); } catch { /* full */ } }
         const big = [...document.querySelectorAll('img')].filter((i) => i.getBoundingClientRect().width > 400 && !i.closest('.c-skuCard'))[0];
-        if (big && big.parentElement) packBadge(big.parentElement, parts);
+        // on the picture show itself (its slides fade in and out: a badge on one slide is hidden with it)
+        const host = big && (big.closest('.orion-c-slideShow, .swiper') || big.parentElement);
+        if (host) packBadge(host, parts);
       }
     }
     // the store's lists: the cards of packs whose page has been opened
