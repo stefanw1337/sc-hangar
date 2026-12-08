@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.48.1
+// @version      1.48.2
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -305,8 +305,18 @@
     const ccPaints = ccItems.filter((x) => /\b(paint|livery|skin)s?\b/i.test(x.name) || /paint|skin|livery/i.test(x.cat || ''))
       .map((x) => ({ name: x.name, url: x.url, img: x.img, cents: x.cents, onSale: true, cc: true }));
     const seen = new Set();
-    const list = [...c.items, ...ccPaints].map((x) => ({ ...x, set: setOfName(x.name) }))
+    let list = [...c.items, ...ccPaints].map((x) => ({ ...x, set: setOfName(x.name) }))
       .filter((x) => x.set && !seen.has(normName(x.name)) && seen.add(normName(x.name)));
+    // A paint the store has renamed ("Hercules - Cerberus Paint" is now "Hercules Starlifter - Cerberus Paint"): the
+    // old name kept as "not for sale" is the same paint - it went in twice, and the set said "complete: 2" for one
+    const split = (n) => { const i = n.lastIndexOf(' - '); return i < 0 ? null : { ship: new Set(normName(n.slice(0, i)).split(' ').filter(Boolean)), paint: normName(n.slice(i + 3)) }; };
+    const sub = (a, b) => [...a].every((w) => b.has(w));
+    const onSaleNow = list.filter((x) => x.onSale !== false).map((x) => ({ x, p: split(x.name) })).filter((o) => o.p);
+    list = list.filter((x) => {
+      if (x.onSale !== false) return true;
+      const me = split(x.name);
+      return !me || !onSaleNow.some(({ p }) => p.paint === me.paint && (sub(me.ship, p.ship) || sub(p.ship, me.ship)));
+    });
     // Show the store's paints right away; the Buy Back list (slower: one page per pack) is added when it is read
     storePaints = list;
     storeLoading = false;
