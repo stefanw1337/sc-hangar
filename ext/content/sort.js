@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.49.0
+// @version      1.49.1
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -655,16 +655,10 @@
     const want = normName(name);
     const all = [...document.querySelectorAll('ul.list-items > li'), ...inventory()];
     const li = all.find((l) => { try { return !l.classList.contains('hx-missing') && normName(nameOf(l)) === want; } catch { return false; } });
-    // RSI's own window (with Exchange, Gift ...). A card that is only in HangarXPLOR's list (not on the page) opened
-    // just the dark backdrop: it is put in the page first, hidden, and its ▷ clicked there
-    const arrow = li && li.querySelector('.js-expand-arrow');
-    if (arrow) {
-      if (!li.isConnected || !li.closest('ul.list-items')) {
-        const ul = ul0();
-        if (ul) { li.classList.add('hx-pw-host'); ul.appendChild(li); }
-      }
-      if (li.isConnected) { arrow.click(); return; }
-    }
+    // RSI's own window (with Exchange, Gift ...) only for a card shown on the page: for one only in HangarXPLOR's
+    // list it opens just a dark backdrop - also when that card is put in the page first (tried: same backdrop)
+    const arrow = li && li.isConnected && li.closest('ul.list-items') && !li.classList.contains('hx-pw-host') && li.querySelector('.js-expand-arrow');
+    if (arrow && getComputedStyle(li).display !== 'none') { arrow.click(); return; }
     // otherwise our own window with what is in it
     let items = [];
     if (li) {
