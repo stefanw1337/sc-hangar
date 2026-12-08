@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.44.10
+// @version      1.45.0
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -92,6 +92,8 @@
     ul.list-items > li.hx-set-head.hx-empty-set { color: #56657a; border-bottom-color: rgba(86, 101, 122, .3); }
     ul.list-items > li.hx-set-head.hx-empty-set small { color: #56657a; }
     ul.list-items > li.hx-set-head small .hx-no-ship { color: #e8a54a; }
+    /* the red step of "Ships I don't have": only the paints for ships you don't own */
+    .hx-fold-all .tag.hx-only .left { background: #d62b2b !important; box-shadow: 0 0 8px rgba(214, 43, 43, .8) !important; }
     ul.list-items > li.hx-set-head {
       grid-column: 1 / -1 !important; display: block !important; list-style: none; margin: 10px 0 -4px !important;
       padding: 0 4px !important; border-bottom: 1px solid rgba(37, 228, 255, .25);
@@ -1185,18 +1187,18 @@
       const label = m === 'ships' ? "Ships I don't have" : m === 'events' ? "Items I don't have" : "Sets I don't have";
       const lt = et.querySelector('.text');
       if (lt && lt.textContent !== label) lt.textContent = label;
-      et.title = m === 'ships' ? 'Also list every ship you have no paint for and don\'t own (grey, folded)'
+      // Per ship it has three steps: off, on (cyan: also the ships you have nothing of), red (only the ships you
+      // have paints for but don't own)
+      const only = m === 'ships' && showNoShip();
+      const nShips = new Set((hangarList || []).flatMap((p) => p.ships || [])).size;
+      const tt = m === 'ships'
+        ? `Click: also list every ship you have no paint for and don't own (cyan) - click again: only the ships you have paints for but don't own (red) - again: off.\nYour ships are read from the hangar: ${hangarList ? `${hangarList.length} pledges, ${nShips} different ships` : 'still reading…'}`
         : m === 'events' ? 'Also show the Twitch drops you didn\'t get (grey cards)' : 'Also list every set you have none of (grey, folded)';
-      et.querySelector('.tag').classList.toggle('on', m === 'events' ? showEvMissing() : showEmpty());
+      if (et.title !== tt) et.title = tt;
+      et.querySelector('.tag').classList.toggle('on', !only && (m === 'events' ? showEvMissing() : showEmpty()));
+      et.querySelector('.tag').classList.toggle('hx-only', only);
       const nt = fa.querySelector('.hx-noship-toggle');
-      if (nt) {
-        nt.style.display = m === 'ships' ? '' : 'none';
-        nt.querySelector('.tag').classList.toggle('on', showNoShip());
-        // (what "your ships" are read from, so a wrong "you don't own this ship" can be told apart from a slow read)
-        const nShips = new Set((hangarList || []).flatMap((p) => p.ships || [])).size;
-        const t = `Only the ships you have paints for but don't own - your ships are read from the hangar: ${hangarList ? `${hangarList.length} pledges, ${nShips} different ships` : 'still reading…'}`;
-        if (nt.title !== t) nt.title = t;
-      }
+      if (nt) nt.remove(); // (was its own button; now the red step of the one above)
     }
     const cc = xplorSelect() && ccOn();
     if (ccNames === null) loadConcierge(); // also for the logo on Chairman's cards
@@ -1227,7 +1229,10 @@
       // ... and a word's letters in order, so the store's misspelt "Tumrbil Cyclone" is the same ship as "Tumbril Cyclone"
       // ... and without the maker's name: the store's "Aegis Vanguard" paints are for the hangar's "Vanguard Warden"
       const MAKERS = /^(aegis|anvil|aopoa|argo|banu|crusader|drake|esperia|gatac|greycat|kruger|misc|mirai|origin|rsi|tumbril|tumrbil|consolidated|outland|cnou|roberts|space|industries|vanduul|krig)$/;
-      const keyOf = (n) => ships ? setKey(n).split(' ').filter((t, i, all) => !MAKERS.test(t) || all.length < 2).map((t) => t.replace(/^([a-z]*\d+)[a-z]$/, '$1'))
+      // ... and Origin's series as one: "135c", "125a", "100i" are the store's "100 Series" (they share the paints)
+      const SERIES = { 100: '100', 125: '100', 135: '100', 300: '300', 315: '300', 325: '300', 350: '300' };
+      const keyOf = (n) => ships ? setKey(n).split(' ').filter((t, i, all) => (!MAKERS.test(t) && t !== 'series') || all.length < 2).map((t) => t.replace(/^([a-z]*\d+)[a-z]$/, '$1'))
+        .map((t) => SERIES[t] || t)
         .map((t) => (/^[a-z]{5,}$/.test(t) ? [...t].sort().join('') : t)).sort().join(' ') : setKey(n);
       let bySet = new Map();
       const rest = [];
@@ -1384,7 +1389,7 @@
             const have = list.length - miss.length;
             const mine = ownedShips.has(k);
             const ownedBy = ownedShips.get(k);
-            if (!have && !mine && !showEmpty()) return;
+            if (!have && !mine && (!showEmpty() || showNoShip())) return;
             groups.push([labels.get(k), [], null, miss, { have, total: list.length, owned: mine, ownedBy }, false, elsewhere]);
           });
           groups.sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base', numeric: true }));
@@ -1763,7 +1768,11 @@
     e.preventDefault();
     e.stopPropagation();
     if (activeMode() === 'events') { try { localStorage.setItem(EV_MISS_KEY, showEvMissing() ? '0' : '1'); } catch { /* ignore */ } }
-    else try { localStorage.setItem(EMPTY_KEY, showEmpty() ? '0' : '1'); } catch { /* ignore */ }
+    else if (activeMode() === 'ships') {
+      // off -> on -> red (only paints for ships you don't own) -> off
+      const [e1, n1] = showNoShip() ? ['0', '0'] : showEmpty() ? ['0', '1'] : ['1', '0'];
+      try { localStorage.setItem(EMPTY_KEY, e1); localStorage.setItem(NOSHIP_KEY, n1); } catch { /* ignore */ }
+    } else try { localStorage.setItem(EMPTY_KEY, showEmpty() ? '0' : '1'); } catch { /* ignore */ }
     apply();
   }, true);
   document.addEventListener('click', (e) => {
@@ -1804,14 +1813,6 @@
     e.title = 'Also list every set you have none of (grey, folded)';
     e.dataset.hxEmpty = '1';
     box.appendChild(e);
-    // "Per ship" only: just the paints for ships you don't own
-    const n = e.cloneNode(true);
-    n.className = 'status-selector tag-wrapper hx-noship-toggle';
-    n.querySelector('.text').textContent = 'Paints, no ship';
-    n.title = "Only the ships you have paints for but don't own";
-    delete n.dataset.hxEmpty;
-    n.dataset.hxNoship = '1';
-    box.appendChild(n);
     return box;
   }
 
