@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.44.6
+// @version      1.44.7
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -1321,7 +1321,14 @@
         // Per ship: the ships you own (also those you have no paint for)
         const ownedShips = new Map(); // ship key -> the ship (and pledge) that makes it yours, for the heading's tooltip
         if (ships) {
-          const addShip = (n, where) => { const c = canon(keyOf(n)); if (storeBySet.has(c) && !ownedShips.has(c)) ownedShips.set(c, `${n.trim()}${where ? ` (in ${where})` : ''}`); };
+          // the ship's own group, and every shorter name of it the store uses: a "Zeus Mk II MR" is yours also for
+          // the store's "Zeus - …" paints, a "Cutlass Black" for "Cutlass - …"
+          const addShip = (n, where) => {
+            const k = keyOf(n);
+            const w = new Set(k.split(' '));
+            const keys = [canon(k), ...storeKeys.filter(([, sw]) => sw.every((x) => w.has(x))).map(([sk]) => sk)];
+            keys.forEach((c) => { if (storeBySet.has(c) && !ownedShips.has(c)) ownedShips.set(c, `${n.trim()}${where ? ` (in ${where})` : ''}`); });
+          };
           (hangarList || []).forEach((p) => (p.ships || []).forEach((n) => addShip(n, p.title || p.name)));
           [...lis, ...inventory()].forEach((li) => {
             try {
