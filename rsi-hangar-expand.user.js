@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Pledge window & image viewer
 // @namespace    stefanw1337
-// @version      3.62.7
+// @version      3.62.8
 // @description  Companion to the hangar grid style: when a pledge is expanded, its contents are shown in a centred window. Close with the ✕ button, Esc, or by clicking outside. Clicking a card or item image opens it in a zoomable full-resolution viewer.
 // @match        https://robertsspaceindustries.com/*/account/pledges*
 // @match        https://robertsspaceindustries.com/account/pledges*
@@ -1476,7 +1476,7 @@
   // Images that can be opened: the card image and the item images inside a pledge
   // ... and the pictures of the cards "Skins per ship" / "Complete sets" add (Owned, Missing, From package), and of
   // its package window
-  const IMG_SEL = 'ul.list-items .basic-infos [style*="background-image"], ul.list-items .item .image, ul.list-items > li.hx-missing .hx-miss-pic img, .hx-pw-pic[style*="background-image"]';
+  const IMG_SEL = 'ul.list-items .basic-infos [style*="background-image"], ul.list-items .item .image, ul.list-items > li.hx-missing .hx-miss-pic, .hx-pw-pic[style*="background-image"]';
 
   const VARIANTS = 'subscribers_vault_thumbnail|heap_infobox|store_small|store_slideshow_small|product_thumb_large|product_thumb_medium|product_thumb_small|post_section_header';
   const NEW_FMT = new RegExp(`(media\\.robertsspaceindustries\\.com/[a-z0-9]+/)(?:${VARIANTS})\\.(jpe?g|png|webp)`, 'i');
@@ -1689,8 +1689,10 @@
   // Open the viewer when a card or item image is clicked (capture phase, so the click
   // doesn't also select the pledge in HangarXPLOR)
   document.addEventListener('click', (e) => {
-    const el = e.target.closest && e.target.closest(IMG_SEL);
+    let el = e.target.closest && e.target.closest(IMG_SEL);
     if (!el) return;
+    // (the whole picture of our cards, also its "Missing" label and Chairman's logo: the picture in it)
+    if (el.classList.contains('hx-miss-pic')) { el = el.querySelector('img'); if (!el) return; }
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
