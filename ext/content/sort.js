@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.46.2
+// @version      1.47.0
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -92,6 +92,10 @@
     ul.list-items > li.hx-set-head.hx-empty-set { color: #56657a; border-bottom-color: rgba(86, 101, 122, .3); }
     ul.list-items > li.hx-set-head.hx-empty-set small { color: #56657a; }
     ul.list-items > li.hx-set-head small .hx-no-ship { color: #e8a54a; }
+    /* a paint you also have inside another pledge (a pack): a duplicate */
+    ul.list-items > li > .row { position: relative; }
+    .hx-also-in { position: absolute; left: 14px; right: 14px; bottom: 8px; z-index: 6; padding: 3px 10px; font: 600 12px/1.3 system-ui, sans-serif;
+      color: #1a1206; background: #e8a54a; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; }
     /* the red step of "Ships I don't have": only the paints for ships you don't own */
     .hx-fold-all .tag.hx-only .left { background: #d62b2b !important; box-shadow: 0 0 8px rgba(214, 43, 43, .8) !important; }
     ul.list-items > li.hx-set-head {
@@ -957,7 +961,7 @@
 
   // ----- Ordering the cards (CSS order on HangarXPLOR's list, so its own filters and sorting stay as they are) -----
   function clear(ul) {
-    ul.querySelectorAll(':scope > li.hx-set-head, :scope > li.hx-missing, .hx-col-pick, .hx-col-menu, .hx-dup-badge').forEach((h) => h.remove());
+    ul.querySelectorAll(':scope > li.hx-set-head, :scope > li.hx-missing, .hx-col-pick, .hx-col-menu, .hx-dup-badge, .hx-also-in').forEach((h) => h.remove());
     ul.querySelectorAll(':scope > li').forEach((li) => { li.style.order = ''; li.classList.remove('hx-sort-hide', 'hx-sort-fold', 'hx-sort-dup'); });
     // (the set's data stays while its window is open: it is set again on the same card right after this)
     ul.querySelectorAll(':scope > li[data-hx-parts]').forEach((li) => { if (!li.querySelector(':scope > .row.active')) { delete li.dataset.hxParts; delete li.dataset.hxSetLabel; } });
@@ -1280,10 +1284,11 @@
         // every pledge we can see the contents of: the shown ones and HangarXPLOR's whole list
         const pledges = [];
         const seenLi = new Set();
-        const addPl = (li) => { if (li && li.querySelector && !seenLi.has(li)) { seenLi.add(li); pledges.push({ li, label: nameOf(li), names: namesOf(li) }); } };
+        const rawOf = (li) => [nameOf(li), ...[...li.querySelectorAll('.items .item .title')].map((t) => t.textContent.replace(/\s+/g, ' ').trim())];
+        const addPl = (li) => { if (li && li.querySelector && !seenLi.has(li)) { seenLi.add(li); pledges.push({ li, label: nameOf(li), names: namesOf(li), raw: rawOf(li) }); } };
         lis.forEach(addPl);
         inventory().forEach((li) => { try { addPl(li); } catch { /* skip */ } });
-        (hangarList || []).forEach((p) => pledges.push({ li: null, label: p.name, names: [p.name, ...p.items].map((n) => new Set(words(n))) }));
+        (hangarList || []).forEach((p) => pledges.push({ li: null, label: p.name, names: [p.name, ...p.items].map((n) => new Set(words(n))), raw: [p.name, ...p.items] }));
         const missingBySet = new Map();
         const storeBySet = new Map();
         const ownedBySet = new Map(); // set -> [{ store paint, the pledge it is in }]
@@ -1357,13 +1362,53 @@
             } catch { /* skip */ }
           });
         }
+        // Paints inside packs ("Wing Commander - LTI" has 19 of them) that the store doesn't list and that have no
+        // card of their own: shown as "Owned" cards in their ship's (or set's) group
+        const packExtra = new Map(); // key -> Map(name -> { name, where })
+        const packLabel = new Map();
+        pledges.forEach((p) => (p.raw || []).slice(1).forEach((r) => {
+          const g = ships ? shipOfName(r) : setOfName(r);
+          if (!g) return;
+          const k = canon(keyOf(g));
+          const w = words(r);
+          if ((storeBySet.get(k) || []).some((sw) => has(new Set(w), sw))) return; // the store's paint: done above
+          const own = bySet.get(k);
+          if (own && own[1].some((li) => namesOf(li).some((n) => has(n, w)))) return; // it has its own card
+          if (!packExtra.has(k)) packExtra.set(k, new Map());
+          const nk = normName(r);
+          if (!packExtra.get(k).has(nk)) packExtra.get(k).set(nk, { name: r, where: p.label, url: '', onSale: true });
+          if (!packLabel.has(k)) packLabel.set(k, g);
+        }));
+        // A paint you have as a pledge of its own AND inside another pledge (a pack): the card says where else it is,
+        // so you can see it is a duplicate (and that this one could be melted)
+        const alsoIn = new Map(); // li -> [other pledges]
+        bySet.forEach(([, l]) => l.forEach((li) => {
+          const mine = [...li.querySelectorAll('.items .item .title')].map((t) => t.textContent);
+          const paints = (mine.length ? mine : [nameOf(li)]).map((n) => words(n)).filter((w) => w.length);
+          const self = normName(nameOf(li));
+          const where = [...new Set(pledges.filter((p) => p.li !== li && normName(p.label) !== self
+            // (the same words, not just some: "Cutlass - Black Paint" is not "Cutlass Black - Foo Paint")
+            && p.names.slice(1).some((n) => paints.some((w) => n.size === new Set(w).size && has(n, w)))).map((p) => p.label))];
+          if (where.length) alsoIn.set(li, where);
+        }));
+        ul.querySelectorAll(':scope > li > .row > .hx-also-in').forEach((n) => n.remove());
+        alsoIn.forEach((where, li) => {
+          const row = li.querySelector(':scope > .row');
+          if (!row) return;
+          const note = document.createElement('div');
+          note.className = 'hx-also-in';
+          note.textContent = `Also in: ${where.join(', ')}`;
+          note.title = `You have this paint here AND in ${where.length > 1 ? 'these pledges' : 'this pledge'}: ${where.join(', ')} - a duplicate`;
+          row.appendChild(note);
+        });
         groups = [...bySet.entries()]
           .map(([k, [label, l]]) => {
             const miss = missingBySet.get(k) || [];
             const inStore = storeBySet.get(k) || [];
             // your paints of this set that the store doesn't list (each name once)
+            const packs = [...(packExtra.get(k) || new Map()).values()];
             const extraOwn = new Set(l.filter((li) => !namesOf(li).some((mine) => inStore.some((w) => has(mine, w))))
-              .map((li) => normName(nameOf(li)))).size;
+              .map((li) => normName(nameOf(li)))).size + packs.length;
             const total = inStore.length + extraOwn;
             // paints of the set that you have, but in a pledge that isn't among these cards
             const elsewhere = (ownedBySet.get(k) || [])
@@ -1373,7 +1418,8 @@
                 const w = words(x.name);
                 return !l.some((li) => namesOf(li).some((n) => has(n, w)));
               })
-              .map(({ x, owner }) => ({ ...x, where: owner ? owner.label : '' }));
+              .map(({ x, owner }) => ({ ...x, where: owner ? owner.label : '' }))
+              .concat(packs);
             return [label, l, null, miss, { have: total - miss.length, total, owned: ownedShips.has(k), ownedBy: ownedShips.get(k) }, false, elsewhere];
           })
           .filter(([, , , , count]) => ships || count.total > 1) // a set is at least two different paints
@@ -1386,12 +1432,19 @@
           storeBySet.forEach((list, k) => {
             if (seenSets.has(k) || (!ships && list.length < 2)) return;
             const miss = missingBySet.get(k) || [];
-            const elsewhere = (ownedBySet.get(k) || []).map(({ x, owner }) => ({ ...x, where: owner ? owner.label : '' }));
-            const have = list.length - miss.length;
+            const packs = [...(packExtra.get(k) || new Map()).values()];
+            const elsewhere = (ownedBySet.get(k) || []).map(({ x, owner }) => ({ ...x, where: owner ? owner.label : '' })).concat(packs);
+            const have = list.length - miss.length + packs.length;
             const mine = ownedShips.has(k);
             const ownedBy = ownedShips.get(k);
             if (!have && !mine && (ships || !showEmpty())) return;
-            groups.push([labels.get(k), [], null, miss, { have, total: list.length, owned: mine, ownedBy }, false, elsewhere]);
+            groups.push([labels.get(k), [], null, miss, { have, total: list.length + packs.length, owned: mine, ownedBy }, false, elsewhere]);
+          });
+          // ships (or sets) you only have paints of inside packs, and the store has none of
+          packExtra.forEach((m, k) => {
+            if (seenSets.has(k) || storeBySet.has(k) || (!ships && m.size < 2)) return;
+            const packs = [...m.values()];
+            groups.push([packLabel.get(k), [], null, [], { have: packs.length, total: packs.length, owned: ownedShips.has(k), ownedBy: ownedShips.get(k) }, false, packs]);
           });
           groups.sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base', numeric: true }));
         }
@@ -1556,7 +1609,7 @@
     }
     let order = 0;
     groups.forEach(([label, list, dot, miss, count, byColour, elsewhere]) => {
-      if (!list.length && !(miss && miss.length)) return;
+      if (!list.length && !(miss && miss.length) && !(elsewhere && elsewhere.length)) return;
       const headOrder = order++;
       const nameCmp = (x, y) => nameOf(x).localeCompare(nameOf(y), undefined, { sensitivity: 'base', numeric: true });
       const rankOf = (li) => colourRank(colourFor(li) || 'Unknown');
@@ -2017,9 +2070,9 @@
   new MutationObserver((muts) => {
     ensureSpent(); // right away, so it doesn't blink when HangarXPLOR redraws its box
     if (busy) return;
-    const ours = (n) => n.nodeType === 1 && (n.classList.contains('hx-reload-moved') || n.classList.contains('hx-set-head') || n.classList.contains('hx-missing') || n.classList.contains('hx-sort') || n.classList.contains('hx-sort-cc') || n.classList.contains('hx-sort-dups') || n.classList.contains('hx-sort-lumi') || n.classList.contains('hx-prefix') || n.classList.contains('hx-events-opt') || n.classList.contains('hx-fold-all') || n.classList.contains('hx-spent') || n.classList.contains('hx-col-pick') || n.classList.contains('hx-col-menu') || n.classList.contains('hx-dup-badge') || n.classList.contains('hx-cc-badge') || n.classList.contains('hx-inside-note') || n.classList.contains('hx-included'));
+    const ours = (n) => n.nodeType === 1 && (n.classList.contains('hx-reload-moved') || n.classList.contains('hx-set-head') || n.classList.contains('hx-missing') || n.classList.contains('hx-sort') || n.classList.contains('hx-sort-cc') || n.classList.contains('hx-sort-dups') || n.classList.contains('hx-sort-lumi') || n.classList.contains('hx-prefix') || n.classList.contains('hx-events-opt') || n.classList.contains('hx-fold-all') || n.classList.contains('hx-spent') || n.classList.contains('hx-col-pick') || n.classList.contains('hx-col-menu') || n.classList.contains('hx-dup-badge') || n.classList.contains('hx-cc-badge') || n.classList.contains('hx-inside-note') || n.classList.contains('hx-included') || n.classList.contains('hx-also-in'));
     // changes made inside our own buttons, headings and cards never mean "sort again"
-    const OUR_BOXES = '.hx-reload-moved, .hx-sort, .hx-sort-cc, .hx-sort-dups, .hx-sort-lumi, .hx-prefix, .hx-events-opt, .hx-fold-all, .hx-set-head, .hx-missing, .hx-spent, .hx-col-menu, .hx-cc-badge, .hx-dup-badge, .hx-inside-note, .hx-included';
+    const OUR_BOXES = '.hx-also-in, .hx-reload-moved, .hx-sort, .hx-sort-cc, .hx-sort-dups, .hx-sort-lumi, .hx-prefix, .hx-events-opt, .hx-fold-all, .hx-set-head, .hx-missing, .hx-spent, .hx-col-menu, .hx-cc-badge, .hx-dup-badge, .hx-inside-note, .hx-included';
     const inOurs = (m) => { const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; return !!(t && t.closest && t.closest(OUR_BOXES)); };
     if (muts.every((m) => inOurs(m) || ([...m.addedNodes, ...m.removedNodes].length && [...m.addedNodes, ...m.removedNodes].every(ours)))) return;
     clearTimeout(timer);
