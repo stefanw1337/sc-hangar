@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.52.3
+// @version      1.53.0
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -143,6 +143,7 @@
     /* click the picture: the full-size viewer (as on RSI's own cards) */
     li.hx-missing .hx-miss-pic, li.hx-missing .hx-miss-pic *, .hx-pw-pic { cursor: zoom-in !important; }
     /* paint wishlist */
+    html.hx-nofade ul.list-items > li.hx-missing { opacity: 1 !important; filter: none !important; }
     li.hx-missing .hx-wish { position: absolute; top: 12px; left: 16px; z-index: 7; font-size: 22px; line-height: 1; color: #9fb3c8; cursor: pointer; text-decoration: none; text-shadow: 0 1px 3px #000; }
     li.hx-missing .hx-wish:hover { color: #ffd34d; }
     li.hx-missing .hx-wish.on { color: #ffd34d; }
@@ -2236,6 +2237,19 @@
     try { localStorage.setItem(NOSHIP_KEY, showNoShip() ? '0' : '1'); } catch { /* ignore */ }
     apply();
   }, true);
+  // "Fade missing": on unless switched off
+  const FADE_KEY = 'hx-sort-fade-missing';
+  function fadeMissing() { return localStorage.getItem(FADE_KEY) !== '0'; }
+  document.documentElement.classList.toggle('hx-nofade', !fadeMissing());
+  document.addEventListener('click', (e) => {
+    const t = e.target && e.target.closest && e.target.closest('.hx-fold-all [data-hx-fade]');
+    if (!t) return;
+    e.preventDefault();
+    e.stopPropagation();
+    try { localStorage.setItem(FADE_KEY, fadeMissing() ? '0' : '1'); } catch { /* ignore */ }
+    document.documentElement.classList.toggle('hx-nofade', !fadeMissing());
+    t.querySelector('.tag').classList.toggle('on', fadeMissing());
+  }, true);
   const EMPTY_KEY = 'hx-sort-empty-sets';
   const showEmpty = () => localStorage.getItem(EMPTY_KEY) === '1';
   const SET_RED_KEY = 'hx-sort-sets-incomplete';
@@ -2295,6 +2309,15 @@
     e.title = 'Also list every set you have none of (grey, folded)';
     e.dataset.hxEmpty = '1';
     box.appendChild(e);
+    // the paints you don't have: faded (as they are by default) or shown as bright as the others
+    const fm = e.cloneNode(true);
+    fm.className = 'status-selector tag-wrapper hx-fade-toggle';
+    delete fm.dataset.hxEmpty;
+    fm.dataset.hxFade = '1';
+    fm.querySelector('.text').textContent = 'Fade missing';
+    fm.title = 'Fade the cards of the paints you don\'t have - click to show them as bright as the others';
+    fm.querySelector('.tag').classList.toggle('on', fadeMissing());
+    box.appendChild(fm);
     return box;
   }
 
