@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.48.2
+// @version      1.48.3
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -450,7 +450,7 @@
     // (read again when the hangar has changed - or, when that can't be told, after 15 minutes; v2: without name reservations;
     // v3: every page - lists from before stopped at 600 pledges)
     const now = await hangarNow();
-    if (c && c.list && c.v === 4 && c.by === 'sort' && c.im && (now ? c.sig === now : Date.now() - c.t < 15 * 60 * 1000)) { hangarLoading = false; return; }
+    if (c && c.list && c.v === 4 && c.by === 'sort' && c.im >= 2 && (now ? c.sig === now : Date.now() - c.t < 15 * 60 * 1000)) { hangarLoading = false; return; }
     const list = [];
     const seen = new Set();
     try {
@@ -484,8 +484,9 @@
           // the pictures of the paints in it (for paints inside packs, which have no card of their own)
           const imgs = {};
           li.querySelectorAll('.items .item').forEach((it) => {
-            if (!/^skins?$/i.test(((it.querySelector('.kind') || {}).textContent || '').trim())) return;
             const t = ((it.querySelector('.title') || {}).textContent || '').replace(/\s+/g, ' ').trim();
+            // (paints RSI lists without a kind too: "Mustang - Icebreak Paint" in a Luminalia pack)
+            if (!/^skins?$/i.test(((it.querySelector('.kind') || {}).textContent || '').trim()) && !/\b(paint|livery|skin)s?\b/i.test(t)) return;
             const m = ((it.querySelector('.image') || {}).getAttribute ? it.querySelector('.image').getAttribute('style') || '' : '').match(/url\(['"]?([^'")]+)/);
             if (t && m) imgs[t] = m[1];
           });
@@ -495,7 +496,7 @@
         if (!added && page >= last) break; // past the last page
       }
       hangarList = list;
-      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ v: 4, by: 'sort', im: 1, t: Date.now(), list, sig: now })); } catch { /* full */ }
+      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ v: 4, by: 'sort', im: 2, t: Date.now(), list, sig: now })); } catch { /* full */ }
       console.info(`[hx-sort] read ${list.length} pledges from the hangar pages`);
     } catch (e) {
       console.warn('[hx-sort] could not read the hangar pages', e);
@@ -1600,7 +1601,8 @@
           if (own && own[1].some((li) => namesOf(li).some((n) => has(n, w)))) return; // it has its own card
           if (!packExtra.has(k)) packExtra.set(k, new Map());
           const nk = normName(r);
-          const img = (p.imgs || {})[r] || '';
+          // the pack's own picture of it, else the store's (or the known paints') picture of the same paint
+          const img = (p.imgs || {})[r] || ((storePaints || []).find((x) => normName(x.name) === normName(r)) || {}).img || '';
           const had = packExtra.get(k).get(nk);
           if (!had) packExtra.get(k).set(nk, { name: r, where: p.label, url: '', onSale: true, img });
           else if (!had.img && img) had.img = img;
