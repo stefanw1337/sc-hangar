@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.44.4
+// @version      1.44.5
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -52,7 +52,7 @@
       border-radius: 10px; box-shadow: 0 0 6px rgba(0, 0, 0, .6); }
     .hx-dup-badge:hover { background: #7ff0ff; }
     .hx-dup-badge + .hx-part-badge { left: 100px; }
-    /* Chairman's Club logo in the picture's top-right corner (bottom-right on "Missing" cards, where the label is) */
+    /* Chairman's Club logo in the picture's top-right corner, on every card */
     /* like RSI's own badge: the lion on a dark diamond. The element is cut to a diamond and filled dark, with the logo
        (whose outline fills the whole square) on top. No data: picture: RSI's page doesn't allow those */
     .hx-cc-badge { position: absolute !important; inset: auto !important; top: 8px !important; right: 8px !important;
@@ -60,7 +60,8 @@
       z-index: 5 !important; pointer-events: none; border: 0 !important; box-shadow: none !important;
       clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%) !important;
       background: #141110 url("https://cdn.robertsspaceindustries.com/static/images/account/concierge/ChairmansClub_logo.png") center / 100% 100% no-repeat !important; }
-    li.hx-missing .hx-cc-badge { top: auto !important; bottom: 19px !important; right: 19px !important; }
+    /* top-right on every card; on a "Missing" card its label moves left of the logo */
+    li.hx-missing:has(.hx-cc-badge) .hx-miss-tag { right: 72px; }
     ul.list-items > li .hx-cc-host { position: relative; }
     /* HangarXPLOR showing counts instead of money: no money from us either */
     .js-bulk-ui.count .value .hx-spent { display: none !important; }
