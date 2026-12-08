@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.47.5
+// @version      1.47.6
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -116,6 +116,8 @@
     li.hx-missing .hx-open-pack { position: absolute; top: 16px; right: 20px; width: 18px; height: 20px; cursor: pointer; opacity: .7;
       background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 20'%3E%3Cpath d='M2 2 L16 10 L2 18 Z' fill='none' stroke='%235f8fb0' stroke-width='2'/%3E%3C/svg%3E"); }
     li.hx-missing .hx-open-pack:hover { opacity: 1; }
+    /* a pledge put in the page only so RSI can open its window */
+    ul.list-items > li.hx-pw-host:not(.hx-pw-shown) { display: none !important; }
     /* our window for a pledge that isn't on the page (what's in a package) */
     .hx-pw { position: fixed; inset: 0; z-index: 100000; background: rgba(0, 0, 0, .7); display: flex; align-items: center; justify-content: center; }
     .hx-pw-box { position: relative; width: min(1100px, 92vw); max-height: 86vh; overflow: auto; padding: 28px 32px; background: #07121c;
@@ -608,10 +610,16 @@
     const want = normName(name);
     const all = [...document.querySelectorAll('ul.list-items > li'), ...inventory()];
     const li = all.find((l) => { try { return !l.classList.contains('hx-missing') && normName(nameOf(l)) === want; } catch { return false; } });
-    // RSI's own window only for a card that is on the page: for one only in HangarXPLOR's list (not on the page) it
-    // opened just the dark backdrop
-    const arrow = li && li.isConnected && li.closest('ul.list-items') && li.querySelector('.js-expand-arrow');
-    if (arrow && getComputedStyle(li).display !== 'none') { arrow.click(); return; }
+    // RSI's own window (with Exchange, Gift ...). A card that is only in HangarXPLOR's list (not on the page) opened
+    // just the dark backdrop: it is put in the page first, hidden, and its ▷ clicked there
+    const arrow = li && li.querySelector('.js-expand-arrow');
+    if (arrow) {
+      if (!li.isConnected || !li.closest('ul.list-items')) {
+        const ul = ul0();
+        if (ul) { li.classList.add('hx-pw-host'); ul.appendChild(li); }
+      }
+      if (li.isConnected) { arrow.click(); return; }
+    }
     // otherwise our own window with what is in it
     let items = [];
     if (li) {
