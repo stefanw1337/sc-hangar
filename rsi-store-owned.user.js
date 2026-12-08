@@ -252,7 +252,7 @@
       if (c && c.list && (now ? c.sig === now : Date.now() - c.t < 6 * 3600 * 1000)) return false;
       const list = [];
       const seen = new Set();
-      for (let page = 1; page <= 200; page++) {
+      for (let page = 1; page <= 500; page++) {
         const r = await pageFetch(`${location.origin}/en/account/pledges?page=${page}`, { credentials: 'include' });
         const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
         let added = 0;

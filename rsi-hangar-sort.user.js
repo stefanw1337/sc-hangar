@@ -297,7 +297,7 @@
     const items = [];
     const seenIds = new Set();
     try {
-      for (let page = 1; page <= 60; page++) {
+      for (let page = 1; page <= 300; page++) {
         const r = await pageFetch(`${location.origin}/en/account/buy-back-pledges?page=${page}&pagesize=100`, { credentials: 'include' });
         const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
         let added = 0;
@@ -387,7 +387,8 @@
     const list = [];
     const seen = new Set();
     try {
-      for (let page = 1; page <= 60; page++) {
+      // (RSI shows 10 pledges a page whatever page size is asked for: a big hangar is many pages)
+      for (let page = 1; page <= 500; page++) {
         const r = await pageFetch(`${location.origin}/en/account/pledges?page=${page}&pagesize=50`, { credentials: 'include' });
         const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
         let added = 0;
