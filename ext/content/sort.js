@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.47.1
+// @version      1.47.2
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -520,6 +520,17 @@
       a.removeAttribute('href');
       a.removeAttribute('target');
       a.title = `${x.gone.note} - it can't be bought`;
+      a.append(pic, t, pr);
+    } else if (x.dupOf) {
+      // in "Duplicates": a paint pledge whose paint you also have inside another pledge; click to go to its card
+      li.classList.add('hx-elsewhere', 'hx-dup-ref');
+      tag.textContent = 'Duplicate';
+      pr.textContent = `Also in: ${x.where}`;
+      a.removeAttribute('href');
+      a.removeAttribute('target');
+      a.title = `You have this as a pledge of its own AND inside ${x.where} - click to go to its card`;
+      a.style.cursor = 'pointer';
+      a.addEventListener('click', (e) => { e.preventDefault(); x.dupOf.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
       a.append(pic, t, pr);
     } else if (x.where !== undefined) {
       // you have it, but in a pledge that isn't shown here (a pack, a ship package, or filtered away)
@@ -1500,7 +1511,16 @@
           const dups = rest.filter((li) => count.get(normName(nameOf(li))) > 1);
           const others = rest.filter((li) => count.get(normName(nameOf(li))) < 2);
           if (others.length) groups.push([ships ? 'Not one ship (packs, kits)' : 'Not in a set', others, null, null, null, true]);
-          if (dups.length) groups.push(['Duplicates', dups, null, null, null, true]);
+          // ... and the paints you have both as a pledge of their own and inside another pledge ("Also in: …")
+          const imgOf = (li) => {
+            const im = li.querySelector(':scope > .row img');
+            if (im && im.src) return im.src;
+            const bg = [...li.querySelectorAll(':scope > .row [style*="url("]')].find((e) => !e.closest('.items'));
+            const m = bg && (bg.getAttribute('style') || '').match(/url\(['"]?([^'")]+)/);
+            return m ? m[1] : '';
+          };
+          const dupRefs = [...alsoIn.entries()].map(([li, where]) => ({ name: nameOf(li), img: imgOf(li), url: '', where: where.join(', '), dupOf: li }));
+          if (dups.length || dupRefs.length) groups.push(['Duplicates', dups, null, null, null, true, dupRefs]);
           if (rest.length) {
             rest.forEach((li) => colourPicker(li, colourFor(li) || 'Unknown'));
             const unmeasured = rest.filter((li) => !colourFor(li));
