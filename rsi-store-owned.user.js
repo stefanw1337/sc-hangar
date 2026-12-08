@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Store – Owned labels & New/Limited first
 // @namespace    stefanw1337
-// @version      1.10.5
+// @version      1.10.6
 // @description  Marks store items you already own with an "Owned" label, so you don't buy them twice,
 //               (a faded label when you have the ship with other insurance or paint),
 //               and shows "New" items first, then "Limited" ones - across ALL pages of a store category.
@@ -366,6 +366,9 @@
     .hx-allbar button:hover { border-color: #25e4ff; }
     .hx-allgrid .c-skuCard__actions { display: none !important; }
     .hx-allgrid .c-skuCard.hx-unavailable { opacity: .4; filter: grayscale(.7); }
+    /* "Hide Warbond": the cards with the store's Warbond tag */
+    html.hx-hide-wb .c-skuCard.hx-wb { display: none !important; }
+    .hx-allbar button.hx-wb-btn.hx-on { border-color: #e8a54a; color: #e8a54a; }
     /* Chairman's Club page (#chairmans-club on a store listing) */
     html.hx-cc-page .browsePage-cardStack__wrapper > :not(.hx-ccbar):not(.hx-ccgrid),
     html.hx-cc-page .m-storeBanner__content > :not(.hx-cc-title) { display: none !important; }
@@ -522,6 +525,25 @@
   const ALL_KEY = 'hx-store-all';
   // Chairman's Club items mixed into the store's own sections (they have their own page): off unless switched on
   const CC_MIX_KEY = 'hx-store-cc-mix';
+  // "Hide Warbond" on every store listing (off unless switched on)
+  const WB_KEY = 'hx-store-hide-wb';
+  const hideWb = () => localStorage.getItem(WB_KEY) === '1';
+  function markWarbond() {
+    document.documentElement.classList.toggle('hx-hide-wb', hideWb());
+    let n = 0;
+    document.querySelectorAll('.c-skuCard').forEach((c) => {
+      const wb = [...c.querySelectorAll('.c-skuCard__tag')].some((t) => /^\s*warbond\s*$/i.test(t.textContent));
+      if (c.classList.contains('hx-wb') !== wb) c.classList.toggle('hx-wb', wb);
+      if (wb && c.offsetParent === null) n++;
+    });
+    const b = document.querySelector('.hx-allbar .hx-wb-btn');
+    if (b) {
+      const t = hideWb() ? 'Warbond: hidden' : 'Hide Warbond';
+      if (b.textContent !== t) b.textContent = t;
+      b.classList.toggle('hx-on', hideWb());
+      b.title = hideWb() ? 'Warbond items are hidden - click to show them again' : 'Hide the Warbond items (new money only, no store credit)';
+    }
+  }
   const ccMix = () => localStorage.getItem(CC_MIX_KEY) === '1';
   const allOn = () => localStorage.getItem(ALL_KEY) !== '0';
   const rank = (r) => {
@@ -772,7 +794,11 @@
     if (!bar) {
       bar = document.createElement('div');
       bar.className = 'hx-allbar';
-      bar.innerHTML = '<span class="hx-allbar-text"></span><button type="button" class="hx-all-btn"></button><button type="button" class="hx-ccmix-btn"></button>';
+      bar.innerHTML = '<span class="hx-allbar-text"></span><button type="button" class="hx-all-btn"></button><button type="button" class="hx-wb-btn"></button><button type="button" class="hx-ccmix-btn"></button>';
+      bar.querySelector('.hx-wb-btn').addEventListener('click', () => {
+        localStorage.setItem(WB_KEY, hideWb() ? '0' : '1');
+        markWarbond();
+      });
       bar.querySelector('.hx-all-btn').addEventListener('click', () => {
         localStorage.setItem(ALL_KEY, allOn() ? '0' : '1');
         rendered = null; render();
@@ -854,11 +880,12 @@
   new MutationObserver((muts) => {
     menuBanner();
     if (muts.every((m) => m.target.closest && m.target.closest('.hx-allgrid, .hx-allbar, .hx-ccbar, .hx-cc-menu'))) return;
-    clearTimeout(t); t = setTimeout(() => { render(); scan(); sortCards(); }, 400);
+    clearTimeout(t); t = setTimeout(() => { render(); scan(); sortCards(); markWarbond(); }, 400);
   })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
   render();
   scan();
   sortCards();
+  markWarbond();
   }
 })();
