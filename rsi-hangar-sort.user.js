@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.49.3
+// @version      1.50.0
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -573,7 +573,7 @@
       // in "Duplicates": a paint pledge whose paint you also have inside another pledge; click to go to its card
       li.classList.add('hx-elsewhere', 'hx-dup-ref');
       tag.textContent = 'Duplicate';
-      pr.textContent = `Also in package: ${x.where}`;
+      pr.textContent = x.dupMoved ? `Its card is under Duplicates - also in package: ${x.where}` : `Also in package: ${x.where}`;
       a.removeAttribute('href');
       a.removeAttribute('target');
       a.title = `You have this as a pledge of its own AND inside ${x.where} - click to go to its card`;
@@ -1717,7 +1717,27 @@
         }
         if (groups.length) {
           // what isn't part of a set (kits, bundles, single paints) last, in one group sorted by colour
-          const shown = new Set(groups.flatMap(([, l]) => l));
+          const imgOf = (li) => {
+            const im = li.querySelector(':scope > .row img');
+            if (im && im.src) return im.src;
+            const bg = [...li.querySelectorAll(':scope > .row [style*="url("]')].find((e) => !e.closest('.items'));
+            const m = bg && (bg.getAttribute('style') || '').match(/url\(['"]?([^'")]+)/);
+            return m ? m[1] : '';
+          };
+          // A paint pledge you also have inside a pack: its own card goes to "Duplicates" (there it can be selected and
+          // melted), and its ship's/set's group keeps a card that points there
+          const shown0 = new Set(groups.flatMap(([, l]) => l));
+          const moved = [...alsoIn.keys()].filter((li) => shown0.has(li));
+          const movedSet = new Set(moved);
+          if (moved.length) {
+            groups = groups.map((g) => {
+              if (!g[1].some((li) => movedSet.has(li))) return g;
+              const refs = g[1].filter((li) => movedSet.has(li))
+                .map((li) => ({ name: nameOf(li), img: imgOf(li), url: '', where: alsoIn.get(li).join(', '), dupOf: li, dupMoved: true }));
+              return [g[0], g[1].filter((li) => !movedSet.has(li)), g[2], g[3], g[4], g[5], [...(g[6] || []), ...refs]];
+            });
+          }
+          const shown = new Set([...groups.flatMap(([, l]) => l), ...moved]);
           const qq = searchWords();
           const hitLi = (li) => { const t = plain(nameOf(li)); return qq.every((w) => t.includes(w)); };
           const rest = lis.filter((li) => {
@@ -1733,16 +1753,8 @@
           const dups = rest.filter((li) => count.get(normName(nameOf(li))) > 1);
           const others = rest.filter((li) => count.get(normName(nameOf(li))) < 2);
           if (others.length) groups.push([ships ? 'Not one ship (packs, kits)' : 'Not in a set', others, null, null, null, true]);
-          // ... and the paints you have both as a pledge of their own and inside another pledge ("Also in: …")
-          const imgOf = (li) => {
-            const im = li.querySelector(':scope > .row img');
-            if (im && im.src) return im.src;
-            const bg = [...li.querySelectorAll(':scope > .row [style*="url("]')].find((e) => !e.closest('.items'));
-            const m = bg && (bg.getAttribute('style') || '').match(/url\(['"]?([^'")]+)/);
-            return m ? m[1] : '';
-          };
-          const dupRefs = [...alsoIn.entries()].map(([li, where]) => ({ name: nameOf(li), img: imgOf(li), url: '', where: where.join(', '), dupOf: li }));
-          if (dups.length || dupRefs.length) groups.push(['Duplicates', dups, null, null, null, true, dupRefs]);
+          // ... and the paints you have both as a pledge of their own and inside another pledge (their own cards, moved here)
+          if (dups.length || moved.length) groups.push(['Duplicates', [...dups, ...moved], null, null, null, true]);
           if (rest.length) {
             rest.forEach((li) => colourPicker(li, colourFor(li) || 'Unknown'));
             const unmeasured = rest.filter((li) => !colourFor(li));
