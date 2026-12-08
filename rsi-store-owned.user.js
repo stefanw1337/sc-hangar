@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Store – Owned labels & New/Limited first
 // @namespace    stefanw1337
-// @version      1.10.7
+// @version      1.10.8
 // @description  Marks store items you already own with an "Owned" label, so you don't buy them twice,
 //               (a faded label when you have the ship with other insurance or paint),
 //               and shows "New" items first, then "Limited" ones - across ALL pages of a store category.
@@ -540,7 +540,9 @@
     const tok = (document.cookie.match(/(?:^|;\s*)Rsi-Token=([^;]+)/) || [])[1];
     const res = await pageFetch(location.origin + '/graphql', {
       method: 'POST', credentials: 'include',
-      headers: { 'content-type': 'application/json', ...(tok ? { 'X-Rsi-Token': decodeURIComponent(tok) } : {}) },
+      // (changes need the page's CSRF token, as the store's own requests send it)
+      headers: { 'content-type': 'application/json', 'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') || {}).content || '',
+        ...(tok ? { 'X-Rsi-Token': decodeURIComponent(tok) } : {}) },
       body: JSON.stringify([{ operationName, variables, query }]),
     });
     const j = await res.json();
