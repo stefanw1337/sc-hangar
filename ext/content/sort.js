@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.48.0
+// @version      1.48.1
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -1394,11 +1394,14 @@
       if (lt && lt.textContent !== label) lt.textContent = label;
       // Per ship it has three steps: no light (the ships you own), blue (every ship you have paints for or own),
       // red (only the ships you have paints for but don't own)
-      const only = m === 'ships' && showNoShip();
+      // ... and per set: no light, blue (also the sets you have none of), red (only the sets you haven't completed,
+      // with the ones you have none of still there in grey)
+      const only = (m === 'ships' && showNoShip()) || (m !== 'ships' && m !== 'events' && showSetRed());
       const nShips = new Set((hangarList || []).flatMap((p) => p.ships || [])).size;
       const tt = m === 'ships'
         ? `No light: the ships you own. Click: every ship you have paints for or own (blue) - again: only the ships you have paints for but don't own (red) - again: back to the ships you own.\nYour ships are read from the hangar: ${hangarList ? `${hangarList.length} pledges, ${nShips} different ships` : 'still reading…'}`
-        : m === 'events' ? 'Also show the Twitch drops you didn\'t get (grey cards)' : 'Also list every set you have none of (grey, folded)';
+        : m === 'events' ? 'Also show the Twitch drops you didn\'t get (grey cards)'
+          : 'Click: also list every set you have none of (blue, grey and folded) - again: only the sets you haven\'t completed, those you have none of still in grey (red) - again: off';
       if (et.title !== tt) et.title = tt;
       et.querySelector('.tag').classList.toggle('on', !only && (m === 'events' ? showEvMissing() : showEmpty()));
       et.querySelector('.tag').classList.toggle('hx-only', only);
@@ -1667,6 +1670,8 @@
         // Per ship: no light - the ships you own; blue - all; red - only the ships you have paints for but don't own
         if (ships && showNoShip()) groups = groups.filter((g) => g[4] && g[4].have > 0 && !g[4].owned);
         else if (ships && !showEmpty() && hangarList) groups = groups.filter((g) => g[4] && g[4].owned); // (all while your ships are being read)
+        // Per set, red: only the sets not complete (those you have none of are among them, grey)
+        if (!ships && m !== 'events' && showSetRed()) groups = groups.filter((g) => g[4] && g[4].total > 0 && g[4].have < g[4].total);
         // Searching: only the cards (and groups) that match; a group whose own name matches keeps all its cards
         const q = searchWords();
         if (q.length) {
@@ -2050,6 +2055,8 @@
   }, true);
   const EMPTY_KEY = 'hx-sort-empty-sets';
   const showEmpty = () => localStorage.getItem(EMPTY_KEY) === '1';
+  const SET_RED_KEY = 'hx-sort-sets-incomplete';
+  const showSetRed = () => showEmpty() && localStorage.getItem(SET_RED_KEY) === '1';
   document.addEventListener('click', (e) => {
     const t = e.target && e.target.closest && e.target.closest('.hx-fold-all [data-hx-empty]');
     if (!t) return;
@@ -2060,7 +2067,11 @@
       // off -> on -> red (only paints for ships you don't own) -> off
       const [e1, n1] = showNoShip() ? ['0', '0'] : showEmpty() ? ['0', '1'] : ['1', '0'];
       try { localStorage.setItem(EMPTY_KEY, e1); localStorage.setItem(NOSHIP_KEY, n1); } catch { /* ignore */ }
-    } else try { localStorage.setItem(EMPTY_KEY, showEmpty() ? '0' : '1'); } catch { /* ignore */ }
+    } else {
+      // off -> blue (also the sets you have none of) -> red (only the sets not complete, the empty ones still grey) -> off
+      const [e1, r1] = showSetRed() ? ['0', '0'] : showEmpty() ? ['1', '1'] : ['1', '0'];
+      try { localStorage.setItem(EMPTY_KEY, e1); localStorage.setItem(SET_RED_KEY, r1); } catch { /* ignore */ }
+    }
     apply();
   }, true);
   document.addEventListener('click', (e) => {
