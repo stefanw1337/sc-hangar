@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.47.0
+// @version      1.47.1
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -414,7 +414,7 @@
     // (read again when the hangar has changed - or, when that can't be told, after 15 minutes; v2: without name reservations;
     // v3: every page - lists from before stopped at 600 pledges)
     const now = await hangarNow();
-    if (c && c.list && c.v === 4 && c.by === 'sort' && (now ? c.sig === now : Date.now() - c.t < 15 * 60 * 1000)) { hangarLoading = false; return; }
+    if (c && c.list && c.v === 4 && c.by === 'sort' && c.im && (now ? c.sig === now : Date.now() - c.t < 15 * 60 * 1000)) { hangarLoading = false; return; }
     const list = [];
     const seen = new Set();
     try {
@@ -445,13 +445,21 @@
           // its melt value (what was paid): for a pledge of just one ship, the value of that ship when no other is known
           const mv = ((li.querySelector(':scope > .row') || li).textContent || '').match(/melt\s*value\s*:?\s*\$\s*([\d,]+(?:\.\d+)?)/i);
           const melt = mv ? parseFloat(mv[1].replace(/,/g, '')) : null;
-          list.push({ name, items, ships, title, upgraded, melt });
+          // the pictures of the paints in it (for paints inside packs, which have no card of their own)
+          const imgs = {};
+          li.querySelectorAll('.items .item').forEach((it) => {
+            if (!/^skins?$/i.test(((it.querySelector('.kind') || {}).textContent || '').trim())) return;
+            const t = ((it.querySelector('.title') || {}).textContent || '').replace(/\s+/g, ' ').trim();
+            const m = ((it.querySelector('.image') || {}).getAttribute ? it.querySelector('.image').getAttribute('style') || '' : '').match(/url\(['"]?([^'")]+)/);
+            if (t && m) imgs[t] = m[1];
+          });
+          list.push({ name, items, ships, title, upgraded, melt, imgs });
           added++;
         });
         if (!added && page >= last) break; // past the last page
       }
       hangarList = list;
-      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ v: 4, by: 'sort', t: Date.now(), list, sig: now })); } catch { /* full */ }
+      try { localStorage.setItem(HANGAR_KEY, JSON.stringify({ v: 4, by: 'sort', im: 1, t: Date.now(), list, sig: now })); } catch { /* full */ }
       console.info(`[hx-sort] read ${list.length} pledges from the hangar pages`);
     } catch (e) {
       console.warn('[hx-sort] could not read the hangar pages', e);
@@ -1285,10 +1293,20 @@
         const pledges = [];
         const seenLi = new Set();
         const rawOf = (li) => [nameOf(li), ...[...li.querySelectorAll('.items .item .title')].map((t) => t.textContent.replace(/\s+/g, ' ').trim())];
-        const addPl = (li) => { if (li && li.querySelector && !seenLi.has(li)) { seenLi.add(li); pledges.push({ li, label: nameOf(li), names: namesOf(li), raw: rawOf(li) }); } };
+        const imgsOf = (li) => {
+          const o = {};
+          li.querySelectorAll('.items .item').forEach((it) => {
+            const t = ((it.querySelector('.title') || {}).textContent || '').replace(/\s+/g, ' ').trim();
+            const im = it.querySelector('.image');
+            const m = ((im && im.getAttribute('style')) || '').match(/url\(['"]?([^'")]+)/);
+            if (t && m) o[t] = m[1];
+          });
+          return o;
+        };
+        const addPl = (li) => { if (li && li.querySelector && !seenLi.has(li)) { seenLi.add(li); pledges.push({ li, label: nameOf(li), names: namesOf(li), raw: rawOf(li), imgs: imgsOf(li) }); } };
         lis.forEach(addPl);
         inventory().forEach((li) => { try { addPl(li); } catch { /* skip */ } });
-        (hangarList || []).forEach((p) => pledges.push({ li: null, label: p.name, names: [p.name, ...p.items].map((n) => new Set(words(n))), raw: [p.name, ...p.items] }));
+        (hangarList || []).forEach((p) => pledges.push({ li: null, label: p.name, names: [p.name, ...p.items].map((n) => new Set(words(n))), raw: [p.name, ...p.items], imgs: p.imgs || {} }));
         const missingBySet = new Map();
         const storeBySet = new Map();
         const ownedBySet = new Map(); // set -> [{ store paint, the pledge it is in }]
@@ -1376,7 +1394,10 @@
           if (own && own[1].some((li) => namesOf(li).some((n) => has(n, w)))) return; // it has its own card
           if (!packExtra.has(k)) packExtra.set(k, new Map());
           const nk = normName(r);
-          if (!packExtra.get(k).has(nk)) packExtra.get(k).set(nk, { name: r, where: p.label, url: '', onSale: true });
+          const img = (p.imgs || {})[r] || '';
+          const had = packExtra.get(k).get(nk);
+          if (!had) packExtra.get(k).set(nk, { name: r, where: p.label, url: '', onSale: true, img });
+          else if (!had.img && img) had.img = img;
           if (!packLabel.has(k)) packLabel.set(k, g);
         }));
         // A paint you have as a pledge of its own AND inside another pledge (a pack): the card says where else it is,
