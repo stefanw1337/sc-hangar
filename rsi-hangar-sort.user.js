@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.52.0
+// @version      1.52.1
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -2024,7 +2024,7 @@
       ms.forEach((x) => { delete x.done; });
       // the heading last, so it can fold the extra cards too
       const extra = [...(elsewhere || []), ...(miss || [])];
-      heading(ul, label, list.length, headOrder, dot && dot !== 'transparent' ? dot : null, list, extra.length ? extra : null, count);
+      heading(ul, label, list.length + (count ? 0 : extra.length), headOrder, dot && dot !== 'transparent' ? dot : null, list, extra.length ? extra : null, count);
     });
     busy = false;
   }
