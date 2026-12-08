@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.45.3
+// @version      1.46.0
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -1184,15 +1184,15 @@
       const et = fa.querySelector('.hx-empty-toggle');
       et.style.display = m === 'sets-only' || m === 'ships' || m === 'events' ? '' : 'none';
       // only when it changes: writing it on every sort was itself a change on the page, which sorted again (a loop)
-      const label = m === 'ships' ? (showNoShip() ? "Only ships I don't own" : "Ships I don't have") : m === 'events' ? "Items I don't have" : "Sets I don't have";
+      const label = m === 'ships' ? (showNoShip() ? "Only ships I don't own" : showEmpty() ? 'All ships' : 'Only ships I own') : m === 'events' ? "Items I don't have" : "Sets I don't have";
       const lt = et.querySelector('.text');
       if (lt && lt.textContent !== label) lt.textContent = label;
-      // Per ship it has three steps: off, on (cyan: also the ships you have nothing of), red (only the ships you
-      // have paints for but don't own)
+      // Per ship it has three steps: no light (the ships you own), blue (every ship you have paints for or own),
+      // red (only the ships you have paints for but don't own)
       const only = m === 'ships' && showNoShip();
       const nShips = new Set((hangarList || []).flatMap((p) => p.ships || [])).size;
       const tt = m === 'ships'
-        ? `Click: also list every ship you have no paint for and don't own (cyan) - click again: only the ships you have paints for but don't own (red) - again: off.\nYour ships are read from the hangar: ${hangarList ? `${hangarList.length} pledges, ${nShips} different ships` : 'still reading…'}`
+        ? `No light: the ships you own. Click: every ship you have paints for or own (blue) - again: only the ships you have paints for but don't own (red) - again: back to the ships you own.\nYour ships are read from the hangar: ${hangarList ? `${hangarList.length} pledges, ${nShips} different ships` : 'still reading…'}`
         : m === 'events' ? 'Also show the Twitch drops you didn\'t get (grey cards)' : 'Also list every set you have none of (grey, folded)';
       if (et.title !== tt) et.title = tt;
       et.querySelector('.tag').classList.toggle('on', !only && (m === 'events' ? showEvMissing() : showEmpty()));
@@ -1390,14 +1390,16 @@
             const have = list.length - miss.length;
             const mine = ownedShips.has(k);
             const ownedBy = ownedShips.get(k);
-            if (!have && !mine && (!showEmpty() || showNoShip())) return;
+            if (!have && !mine && (ships || !showEmpty())) return;
             groups.push([labels.get(k), [], null, miss, { have, total: list.length, owned: mine, ownedBy }, false, elsewhere]);
           });
           groups.sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base', numeric: true }));
         }
         const grouped = new Set(groups.flatMap(([, l]) => l)); // (cards a filter below takes away are hidden, not "Not one ship")
         // Per ship, "Paints, no ship": only the ships you have paints for but don't own
+        // Per ship: no light - the ships you own; blue - all; red - only the ships you have paints for but don't own
         if (ships && showNoShip()) groups = groups.filter((g) => g[4] && g[4].have > 0 && !g[4].owned);
+        else if (ships && !showEmpty() && hangarList) groups = groups.filter((g) => g[4] && g[4].owned); // (all while your ships are being read)
         // Searching: only the cards (and groups) that match; a group whose own name matches keeps all its cards
         const q = searchWords();
         if (q.length) {
