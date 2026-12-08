@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Store – Owned labels & New/Limited first
 // @namespace    stefanw1337
-// @version      1.10.6
+// @version      1.10.7
 // @description  Marks store items you already own with an "Owned" label, so you don't buy them twice,
 //               (a faded label when you have the ship with other insurance or paint),
 //               and shows "New" items first, then "Limited" ones - across ALL pages of a store category.
@@ -369,6 +369,13 @@
     /* "Hide Warbond": the cards with the store's Warbond tag */
     html.hx-hide-wb .c-skuCard.hx-wb { display: none !important; }
     .hx-allbar button.hx-wb-btn.hx-on { border-color: #e8a54a; color: #e8a54a; }
+    /* the cart page: empty the cart, also what RSI keeps in it but doesn't show (a buy-back) */
+    .hx-cartfix { position: fixed; top: 96px; right: 24px; z-index: 9999; max-width: 340px; padding: 12px 14px; background: #0b2033;
+      border: 1px solid #1f5674; box-shadow: 0 4px 16px rgba(0, 0, 0, .5); color: #c9d8e6; font: 13px/1.45 system-ui, sans-serif; }
+    .hx-cartfix b { color: #fff; }
+    .hx-cartfix button { margin-top: 8px; background: none; border: 1px solid #25e4ff; color: #25e4ff; padding: 5px 12px; font: inherit; cursor: pointer; }
+    .hx-cartfix button.hx-sure { border-color: #e8a54a; color: #e8a54a; }
+    .hx-cartfix .hx-cf-note { margin-top: 6px; color: #8fa7bd; font-size: 12px; }
     /* Chairman's Club page (#chairmans-club on a store listing) */
     html.hx-cc-page .browsePage-cardStack__wrapper > :not(.hx-ccbar):not(.hx-ccgrid),
     html.hx-cc-page .m-storeBanner__content > :not(.hx-cc-title) { display: none !important; }
@@ -525,6 +532,62 @@
   const ALL_KEY = 'hx-store-all';
   // Chairman's Club items mixed into the store's own sections (they have their own page): off unless switched on
   const CC_MIX_KEY = 'hx-store-cc-mix';
+  // ----- The cart page: "Empty cart", also the part RSI doesn't show -----
+  // After a buy-back RSI can keep it in the cart where the page doesn't show it (the "express cart" its buy-back
+  // uses); adding anything then fails with "Invalid Buy-Back SKU" while the cart says it is empty. Logging out and
+  // in cleared it; this empties both carts with the store's own requests.
+  async function gql(operationName, query, variables = { storeFront: 'pledge' }) {
+    const tok = (document.cookie.match(/(?:^|;\s*)Rsi-Token=([^;]+)/) || [])[1];
+    const res = await pageFetch(location.origin + '/graphql', {
+      method: 'POST', credentials: 'include',
+      headers: { 'content-type': 'application/json', ...(tok ? { 'X-Rsi-Token': decodeURIComponent(tok) } : {}) },
+      body: JSON.stringify([{ operationName, variables, query }]),
+    });
+    const j = await res.json();
+    if (j && j[0] && j[0].errors && j[0].errors.length) throw new Error(j[0].errors.map((e) => e.message).join('; '));
+    return j && j[0] && j[0].data;
+  }
+  let cartFixFor = null;
+  async function cartFix() {
+    if (!/\/store\/pledge\/cart\b/.test(location.pathname)) { document.querySelectorAll('.hx-cartfix').forEach((b) => b.remove()); cartFixFor = null; return; }
+    if (cartFixFor === location.href && document.querySelector('.hx-cartfix')) return;
+    cartFixFor = location.href;
+    document.querySelectorAll('.hx-cartfix').forEach((b) => b.remove());
+    const box = document.createElement('div');
+    box.className = 'hx-cartfix';
+    const info = document.createElement('div');
+    info.textContent = 'Checking the cart…';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Empty cart (also hidden items)';
+    const note = document.createElement('div');
+    note.className = 'hx-cf-note';
+    note.textContent = 'For "Invalid Buy-Back SKU" when the cart looks empty';
+    box.append(info, btn, note);
+    document.body.appendChild(box);
+    const look = async () => {
+      try {
+        const d = await gql('ExpressCart', 'query ExpressCart($storeFront: String) { store(name: $storeFront) { expressCart { id lineItems { id qty sku { id title } } } cart { lineItemsQties } } }');
+        const ex = (d && d.store && d.store.expressCart && d.store.expressCart.lineItems) || [];
+        const n = (d && d.store && d.store.cart && d.store.cart.lineItemsQties) || 0;
+        info.textContent = '';
+        const b = document.createElement('b');
+        b.textContent = ex.length ? `Hidden in the cart: ${ex.map((x) => (x.sku && x.sku.title) || 'an item').join(', ')}` : 'Nothing hidden in the cart';
+        info.append(b, document.createTextNode(` · ${n} item${n === 1 ? '' : 's'} in the cart itself`));
+      } catch (e) { info.textContent = 'Could not read the cart'; }
+    };
+    look();
+    btn.addEventListener('click', async () => {
+      if (!btn.classList.contains('hx-sure')) { btn.classList.add('hx-sure'); btn.textContent = 'Click again to empty the cart'; return; }
+      btn.disabled = true;
+      btn.textContent = 'Emptying…';
+      const out = [];
+      try { await gql('ClearCartMutation', 'mutation ClearCartMutation($storeFront: String) { store(name: $storeFront) { cart { mutations { clear } } } }'); out.push('cart'); } catch (e) { console.warn('[hx-store] clear cart', e); }
+      try { await gql('ClearExpressCartMutation', 'mutation ClearExpressCartMutation($storeFront: String) { tycoon_expressCart_clear(storeFront: $storeFront) }'); out.push('hidden items'); } catch (e) { console.warn('[hx-store] clear express cart', e); }
+      btn.textContent = out.length ? `Emptied (${out.join(' and ')}) - reloading` : 'Could not empty it - log out and in instead';
+      if (out.length) setTimeout(() => location.reload(), 1200);
+    });
+  }
   // "Hide Warbond" on every store listing (off unless switched on)
   const WB_KEY = 'hx-store-hide-wb';
   const hideWb = () => localStorage.getItem(WB_KEY) === '1';
@@ -879,13 +942,14 @@
   let t = null;
   new MutationObserver((muts) => {
     menuBanner();
-    if (muts.every((m) => m.target.closest && m.target.closest('.hx-allgrid, .hx-allbar, .hx-ccbar, .hx-cc-menu'))) return;
-    clearTimeout(t); t = setTimeout(() => { render(); scan(); sortCards(); markWarbond(); }, 400);
+    if (muts.every((m) => m.target.closest && m.target.closest('.hx-allgrid, .hx-allbar, .hx-ccbar, .hx-cc-menu, .hx-cartfix'))) return;
+    clearTimeout(t); t = setTimeout(() => { render(); scan(); sortCards(); markWarbond(); cartFix(); }, 400);
   })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
   render();
   scan();
   sortCards();
   markWarbond();
+  cartFix();
   }
 })();
