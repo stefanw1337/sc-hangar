@@ -1099,7 +1099,8 @@
     h.appendChild(document.createTextNode(text));
     const small = document.createElement('small');
     small.textContent = setCount ? (setCount.have >= setCount.total ? `(complete: ${setCount.total})` : `(you have ${setCount.have} of ${setCount.total})`) : `(${count})`;
-    // Per ship: paints for a ship you don't own
+    // Per ship: which ship (in which pledge) counts as yours - or that you don't own it
+    if (setCount && setCount.ownedBy) h.title = `You own it: ${setCount.ownedBy} - click to fold or unfold`;
     if (setCount && setCount.owned === false && setCount.have > 0 && mode() === 'ships') {
       const ns = document.createElement('span');
       ns.className = 'hx-no-ship';
@@ -1277,16 +1278,16 @@
           bySet = re;
         }
         // Per ship: the ships you own (also those you have no paint for)
-        const ownedShips = new Set();
+        const ownedShips = new Map(); // ship key -> the ship (and pledge) that makes it yours, for the heading's tooltip
         if (ships) {
-          const addShip = (n) => { const c = canon(keyOf(n)); if (storeBySet.has(c)) ownedShips.add(c); };
-          (hangarList || []).forEach((p) => (p.ships || []).forEach(addShip));
+          const addShip = (n, where) => { const c = canon(keyOf(n)); if (storeBySet.has(c) && !ownedShips.has(c)) ownedShips.set(c, `${n.trim()}${where ? ` (in ${where})` : ''}`); };
+          (hangarList || []).forEach((p) => (p.ships || []).forEach((n) => addShip(n, p.title || p.name)));
           [...lis, ...inventory()].forEach((li) => {
             try {
               li.querySelectorAll('.items .item').forEach((it) => {
                 const kd = it.querySelector('.kind');
                 const t = it.querySelector('.title');
-                if (kd && t && /^(ship|vehicle)$/i.test(kd.textContent.trim())) addShip(t.textContent);
+                if (kd && t && /^(ship|vehicle)$/i.test(kd.textContent.trim())) addShip(t.textContent, nameOf(li));
               });
             } catch { /* skip */ }
           });
@@ -1303,7 +1304,7 @@
             const elsewhere = (ownedBySet.get(k) || [])
               .filter(({ owner }) => !owner || !l.includes(owner.li))
               .map(({ x, owner }) => ({ ...x, where: owner ? owner.label : '' }));
-            return [label, l, null, miss, { have: total - miss.length, total, owned: ownedShips.has(k) }, false, elsewhere];
+            return [label, l, null, miss, { have: total - miss.length, total, owned: ownedShips.has(k), ownedBy: ownedShips.get(k) }, false, elsewhere];
           })
           .filter(([, , , , count]) => ships || count.total > 1) // a set is at least two different paints
           // by name, so related sets sit together (all "Best in Show" years in a row)
@@ -1318,8 +1319,9 @@
             const elsewhere = (ownedBySet.get(k) || []).map(({ x, owner }) => ({ ...x, where: owner ? owner.label : '' }));
             const have = list.length - miss.length;
             const mine = ownedShips.has(k);
+            const ownedBy = ownedShips.get(k);
             if (!have && !mine && !showEmpty()) return;
-            groups.push([labels.get(k), [], null, miss, { have, total: list.length, owned: mine }, false, elsewhere]);
+            groups.push([labels.get(k), [], null, miss, { have, total: list.length, owned: mine, ownedBy }, false, elsewhere]);
           });
           groups.sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base', numeric: true }));
         }
