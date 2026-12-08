@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.49.1
+// @version      1.49.2
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -140,6 +140,8 @@
     li.hx-missing a { display: block; color: #9fb3c8; text-decoration: none; }
     li.hx-missing .hx-miss-pic { position: relative; padding: 11px; margin-bottom: 22px; border: 1px solid rgba(37, 228, 255, .18); }
     li.hx-missing .hx-miss-pic img { width: 100%; aspect-ratio: 16 / 9; height: auto; object-fit: cover; display: block; background: #0b1218; }
+    /* click the picture: the full-size viewer (as on RSI's own cards) */
+    li.hx-missing .hx-miss-pic img, .hx-pw-pic { cursor: zoom-in; }
     li.hx-missing .hx-miss-pic:not(:has(img))::before { content: ''; display: block; aspect-ratio: 16 / 9; background: #0b1218; }
     li.hx-missing .hx-miss-title, li.hx-missing .hx-miss-price, li.hx-missing a > .hx-miss-btn, li.hx-missing .hx-miss-btns { margin-left: 11px; margin-right: 11px; }
     li.hx-missing .hx-miss-tag { position: absolute; top: 11px; right: 11px; padding: 3px 10px 4px 14px; /* on the picture's corner */

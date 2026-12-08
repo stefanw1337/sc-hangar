@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Pledge window & image viewer
 // @namespace    stefanw1337
-// @version      3.62.6
+// @version      3.62.7
 // @description  Companion to the hangar grid style: when a pledge is expanded, its contents are shown in a centred window. Close with the ✕ button, Esc, or by clicking outside. Clicking a card or item image opens it in a zoomable full-resolution viewer.
 // @match        https://robertsspaceindustries.com/*/account/pledges*
 // @match        https://robertsspaceindustries.com/account/pledges*
@@ -1474,7 +1474,9 @@
   // =====================================================================
 
   // Images that can be opened: the card image and the item images inside a pledge
-  const IMG_SEL = 'ul.list-items .basic-infos [style*="background-image"], ul.list-items .item .image';
+  // ... and the pictures of the cards "Skins per ship" / "Complete sets" add (Owned, Missing, From package), and of
+  // its package window
+  const IMG_SEL = 'ul.list-items .basic-infos [style*="background-image"], ul.list-items .item .image, ul.list-items > li.hx-missing .hx-miss-pic img, .hx-pw-pic[style*="background-image"]';
 
   const VARIANTS = 'subscribers_vault_thumbnail|heap_infobox|store_small|store_slideshow_small|product_thumb_large|product_thumb_medium|product_thumb_small|post_section_header';
   const NEW_FMT = new RegExp(`(media\\.robertsspaceindustries\\.com/[a-z0-9]+/)(?:${VARIANTS})\\.(jpe?g|png|webp)`, 'i');
@@ -1482,6 +1484,7 @@
   const abs = (u) => new URL(u, location.href).href;
 
   function bgUrl(el) {
+    if (el.tagName === 'IMG') return el.currentSrc || el.src || null;
     const m = (el.style.backgroundImage || '').match(/url\(["']?(.*?)["']?\)/);
     return m ? m[1] : null;
   }
@@ -1691,7 +1694,7 @@
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
-    const host = el.closest('.item-image-wrapper') || el;
+    const host = el.closest('.item-image-wrapper') || el.closest('.hx-miss-pic') || el;
     openViewer(bgUrl(el), fullUrl(el), !!host.querySelector('.hx-cc-badge'));
   }, true);
 
