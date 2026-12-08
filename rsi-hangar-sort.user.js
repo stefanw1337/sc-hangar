@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.44.7
+// @version      1.44.8
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -1319,6 +1319,11 @@
           bySet = re;
         }
         // Per ship: the ships you own (also those you have no paint for)
+        const COMES_WITH = [
+          [/\bphoenix\b/i, ['Lynx', 'P-72 Archimedes']], [/\baquila\b/i, ['Ursa', 'P-72 Archimedes']],
+          [/\bandromeda\b/i, ['P-52 Merlin']], [/\bcarrack\b/i, ['C8 Pisces']], [/\b890\s*jump\b/i, ['85X']],
+          [/\bcentaurus\b/i, ['Skylark']],
+        ];
         const ownedShips = new Map(); // ship key -> the ship (and pledge) that makes it yours, for the heading's tooltip
         if (ships) {
           // the ship's own group, and every shorter name of it the store uses: a "Zeus Mk II MR" is yours also for
@@ -1326,8 +1331,12 @@
           const addShip = (n, where) => {
             const k = keyOf(n);
             const w = new Set(k.split(' '));
-            const keys = [canon(k), ...storeKeys.filter(([, sw]) => sw.every((x) => w.has(x))).map(([sk]) => sk)];
-            keys.forEach((c) => { if (storeBySet.has(c) && !ownedShips.has(c)) ownedShips.set(c, `${n.trim()}${where ? ` (in ${where})` : ''}`); });
+            // (also a group the store has no paints for, only your own: "Odyssey - …", "Legionnaire - …")
+            const keys = [canon(k), ...[...storeKeys, ...[...bySet.keys()].map((g) => [g, g.split(' ')])]
+              .filter(([, sw]) => sw.every((x) => w.has(x))).map(([sk]) => sk)];
+            keys.forEach((c) => { if (!ownedShips.has(c)) ownedShips.set(c, `${n.trim()}${where ? ` (in ${where})` : ''}`); });
+            // the small ship or vehicle that comes with it, which the pledge doesn't always list on its own
+            COMES_WITH.forEach(([re, extra]) => { if (re.test(n)) extra.forEach((x) => addShip(x, `comes with the ${n.trim()}`)); });
           };
           (hangarList || []).forEach((p) => (p.ships || []).forEach((n) => addShip(n, p.title || p.name)));
           [...lis, ...inventory()].forEach((li) => {
