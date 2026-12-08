@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.47.4
+// @version      1.47.5
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -116,6 +116,18 @@
     li.hx-missing .hx-open-pack { position: absolute; top: 16px; right: 20px; width: 18px; height: 20px; cursor: pointer; opacity: .7;
       background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 20'%3E%3Cpath d='M2 2 L16 10 L2 18 Z' fill='none' stroke='%235f8fb0' stroke-width='2'/%3E%3C/svg%3E"); }
     li.hx-missing .hx-open-pack:hover { opacity: 1; }
+    /* our window for a pledge that isn't on the page (what's in a package) */
+    .hx-pw { position: fixed; inset: 0; z-index: 100000; background: rgba(0, 0, 0, .7); display: flex; align-items: center; justify-content: center; }
+    .hx-pw-box { position: relative; width: min(1100px, 92vw); max-height: 86vh; overflow: auto; padding: 28px 32px; background: #07121c;
+      border: 1px solid #1d4a5e; box-shadow: 0 0 30px rgba(0, 0, 0, .8); color: #9fb3c8; font-family: 'Electrolize', system-ui, sans-serif; }
+    .hx-pw-box h2 { margin: 0 40px 4px 0; color: #fff; font: 400 24px/1.3 'Electrolize', system-ui, sans-serif; }
+    .hx-pw-sub { margin-bottom: 18px; font-size: 13px; color: #5f8fb0; }
+    .hx-pw-x { position: absolute; top: 18px; right: 22px; font-size: 22px; color: #25e4ff !important; cursor: pointer; text-decoration: none; }
+    .hx-pw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+    .hx-pw-item { border: 1px solid #12384a; background: #0a1a26; }
+    .hx-pw-pic { aspect-ratio: 16 / 9; background: #0b1218 center / cover no-repeat; }
+    .hx-pw-t { padding: 8px 10px 2px; color: #dfe9f2; font-size: 13px; text-transform: uppercase; }
+    .hx-pw-k { padding: 0 10px 8px; color: #25e4ff; font-size: 12px; font-style: italic; }
     li.hx-missing a { display: block; color: #9fb3c8; text-decoration: none; }
     li.hx-missing .hx-miss-pic { position: relative; padding: 11px; margin-bottom: 22px; border: 1px solid rgba(37, 228, 255, .18); }
     li.hx-missing .hx-miss-pic img { width: 100%; aspect-ratio: 16 / 9; height: auto; object-fit: cover; display: block; background: #0b1218; }
@@ -596,15 +608,67 @@
     const want = normName(name);
     const all = [...document.querySelectorAll('ul.list-items > li'), ...inventory()];
     const li = all.find((l) => { try { return !l.classList.contains('hx-missing') && normName(nameOf(l)) === want; } catch { return false; } });
-    const arrow = li && li.querySelector('.js-expand-arrow');
-    if (arrow) { arrow.click(); return; }
-    const box = document.querySelector('#searchInput, input.js-custom-search');
-    if (box) {
-      box.value = name;
-      box.dispatchEvent(new Event('input', { bubbles: true }));
-      box.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Enter' }));
-      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // RSI's own window only for a card that is on the page: for one only in HangarXPLOR's list (not on the page) it
+    // opened just the dark backdrop
+    const arrow = li && li.isConnected && li.closest('ul.list-items') && li.querySelector('.js-expand-arrow');
+    if (arrow && getComputedStyle(li).display !== 'none') { arrow.click(); return; }
+    // otherwise our own window with what is in it
+    let items = [];
+    if (li) {
+      li.querySelectorAll('.items .item').forEach((it) => {
+        const t = ((it.querySelector('.title') || {}).textContent || '').replace(/\s+/g, ' ').trim();
+        const k = ((it.querySelector('.kind') || {}).textContent || '').trim();
+        const im = it.querySelector('.image');
+        const m = ((im && im.getAttribute('style')) || '').match(/url\(['"]?([^'")]+)/);
+        if (t) items.push({ t, k, img: m ? m[1] : '' });
+      });
     }
+    if (!items.length) {
+      const p = (hangarList || []).find((x) => normName(x.name) === want || normName(x.title || '') === want);
+      if (p) items = p.items.map((t) => ({ t, k: (p.ships || []).includes(t) ? 'Ship' : (p.imgs && p.imgs[t]) ? 'Skin' : '', img: (p.imgs || {})[t] || '' }));
+    }
+    showPledgeWindow(name, items);
+  }
+  function showPledgeWindow(name, items) {
+    document.querySelectorAll('.hx-pw').forEach((w) => w.remove());
+    const back = document.createElement('div');
+    back.className = 'hx-pw';
+    const box = document.createElement('div');
+    box.className = 'hx-pw-box';
+    const x = document.createElement('a');
+    x.className = 'hx-pw-x';
+    x.textContent = '✕';
+    const h = document.createElement('h2');
+    h.textContent = name;
+    const sub = document.createElement('div');
+    sub.className = 'hx-pw-sub';
+    sub.textContent = items.length ? `${items.length} items` : 'What is in it could not be read - reload the hangar';
+    const grid = document.createElement('div');
+    grid.className = 'hx-pw-grid';
+    // paints first, then ships, then the rest
+    const rank = (k) => (/skin|paint/i.test(k) ? 0 : /ship|vehicle/i.test(k) ? 1 : 2);
+    [...items].sort((a, b) => rank(a.k) - rank(b.k) || a.t.localeCompare(b.t)).forEach((it) => {
+      const c = document.createElement('div');
+      c.className = 'hx-pw-item';
+      const pic = document.createElement('div');
+      pic.className = 'hx-pw-pic';
+      if (it.img) pic.style.backgroundImage = `url("${it.img.replace(/"/g, '%22')}")`;
+      const t = document.createElement('div');
+      t.className = 'hx-pw-t';
+      t.textContent = it.t;
+      const k = document.createElement('div');
+      k.className = 'hx-pw-k';
+      k.textContent = it.k;
+      c.append(pic, t, k);
+      grid.appendChild(c);
+    });
+    box.append(x, h, sub, grid);
+    back.appendChild(box);
+    const close = () => { back.remove(); document.removeEventListener('keydown', esc, true); };
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    back.addEventListener('click', (e) => { if (e.target === back || e.target === x) close(); });
+    document.addEventListener('keydown', esc, true);
+    document.body.appendChild(back);
   }
 
   // ----- Colour: the main colour of the card's picture -----
@@ -2140,7 +2204,7 @@
   new MutationObserver((muts) => {
     ensureSpent(); // right away, so it doesn't blink when HangarXPLOR redraws its box
     if (busy) return;
-    const ours = (n) => n.nodeType === 1 && (n.classList.contains('hx-reload-moved') || n.classList.contains('hx-set-head') || n.classList.contains('hx-missing') || n.classList.contains('hx-sort') || n.classList.contains('hx-sort-cc') || n.classList.contains('hx-sort-dups') || n.classList.contains('hx-sort-lumi') || n.classList.contains('hx-prefix') || n.classList.contains('hx-events-opt') || n.classList.contains('hx-fold-all') || n.classList.contains('hx-spent') || n.classList.contains('hx-col-pick') || n.classList.contains('hx-col-menu') || n.classList.contains('hx-dup-badge') || n.classList.contains('hx-cc-badge') || n.classList.contains('hx-inside-note') || n.classList.contains('hx-included') || n.classList.contains('hx-also-in'));
+    const ours = (n) => n.nodeType === 1 && (n.classList.contains('hx-reload-moved') || n.classList.contains('hx-set-head') || n.classList.contains('hx-missing') || n.classList.contains('hx-sort') || n.classList.contains('hx-sort-cc') || n.classList.contains('hx-sort-dups') || n.classList.contains('hx-sort-lumi') || n.classList.contains('hx-prefix') || n.classList.contains('hx-events-opt') || n.classList.contains('hx-fold-all') || n.classList.contains('hx-spent') || n.classList.contains('hx-col-pick') || n.classList.contains('hx-col-menu') || n.classList.contains('hx-dup-badge') || n.classList.contains('hx-cc-badge') || n.classList.contains('hx-inside-note') || n.classList.contains('hx-included') || n.classList.contains('hx-also-in') || n.classList.contains('hx-pw'));
     // changes made inside our own buttons, headings and cards never mean "sort again"
     const OUR_BOXES = '.hx-also-in, .hx-reload-moved, .hx-sort, .hx-sort-cc, .hx-sort-dups, .hx-sort-lumi, .hx-prefix, .hx-events-opt, .hx-fold-all, .hx-set-head, .hx-missing, .hx-spent, .hx-col-menu, .hx-cc-badge, .hx-dup-badge, .hx-inside-note, .hx-included';
     const inOurs = (m) => { const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; return !!(t && t.closest && t.closest(OUR_BOXES)); };
