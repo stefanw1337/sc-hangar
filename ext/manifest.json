@@ -60,6 +60,16 @@
         "content/erkul.js"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://spviewer.eu/*",
+        "https://www.spviewer.eu/*"
+      ],
+      "js": [
+        "content/spviewer.js"
+      ],
+      "run_at": "document_start"
     }
   ]
 }

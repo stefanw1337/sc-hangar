@@ -28,12 +28,14 @@
       <label class="st-opt"><input type="checkbox" id="optOne" checked> One power plant and one cooler <small>the others taken out</small></label>
       <label class="st-opt"><input type="checkbox" id="optBare" checked> No weapons, missiles or shields</label>
       <label class="st-opt"><input type="checkbox" id="optLow" checked> Every system on its lowest power <small>one pip each - radar and life support included - set in Erkul once it has worked out the power (the page loads twice)</small></label>
+      <label class="st-branch">Game version <select id="branch"><option value="LIVE">LIVE</option><option value="PTU">PTU</option></select>
+        <small>which data Erkul and SPViewer open with (their own LIVE / PTU switch)</small></label>
       <div class="st-open">
         <button id="openErkul" type="button">Open in Erkul</button>
         <button id="openSpv" type="button" class="ghost">Open in SPViewer</button>
       </div>
-      <p class="note" id="spvNote">SPViewer only opens loadouts saved on its own server, so it opens with the ship's stock parts: swap them there as the list shows.</p>
-      <p class="note">Parts and the stock signature from the game data (<a href="https://github.com/StarCitizenWiki/scunpacked-data" target="_blank" rel="noopener">scunpacked-data</a>, <span id="dataVer"></span>). Erkul and SPViewer show the numbers of the patch they are on. The loadout is handed to Erkul in the address and kept in your browser like any loadout you make there - nothing is sent anywhere.<br>Unofficial fan-made add-on, not affiliated with Cloud Imperium Games or Roberts Space Industries, Erkul or SPViewer.</p>
+      <p class="note" id="spvNote">SPViewer can't be handed a loadout from outside, so it opens the ship with its stock parts (LIVE or PTU): swap them there as the list shows.</p>
+      <p class="note">Parts and the stock signature from the LIVE game data (<a href="https://github.com/StarCitizenWiki/scunpacked-data" target="_blank" rel="noopener">scunpacked-data</a>, <span id="dataVer"></span>). Erkul and SPViewer show the numbers of the LIVE or PTU build they are on; on PTU a part that is new or renamed there may not be swapped. The loadout is handed to Erkul in the address and kept in your browser like any loadout you make there - nothing is sent anywhere.<br>Unofficial fan-made add-on, not affiliated with Cloud Imperium Games or Roberts Space Industries, Erkul or SPViewer.</p>
     </aside>
   </main>
   <script src="stealth-data.js"></script>

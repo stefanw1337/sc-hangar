@@ -16,3 +16,6 @@
 .st-opt input { margin: 0 6px 0 0; vertical-align: -1px; }
 .st-opt small { display: block; margin-left: 21px; opacity: .65; font-size: 11px; }
 .st-open { display: flex; gap: 8px; margin-top: 16px; }
+.st-branch { display: block; margin: 14px 0 0; }
+.st-branch select { margin-left: 8px; background: #0b141b; color: #fff; border: 1px solid var(--line); padding: 4px 6px; font: inherit; }
+.st-branch small { display: block; opacity: .65; font-size: 11px; }

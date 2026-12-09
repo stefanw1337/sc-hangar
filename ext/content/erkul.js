@@ -20,6 +20,7 @@
         beamSustainMode: cur.beamSustainMode || 'aggressive', chargeFireMode: cur.chargeFireMode || 'hold',
         slotOverrides: want.ov,
       }));
+      if (want.branch === 'LIVE' || want.branch === 'PTU') localStorage.setItem('erkul.dataVersion', want.branch); // (Erkul's LIVE / PTU switch)
       if (want.low) sessionStorage.setItem(PIPS, want.ship); else sessionStorage.removeItem(PIPS);
     }
     history.replaceState(null, '', location.pathname + location.search);

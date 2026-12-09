@@ -4,7 +4,7 @@
 
 const D = STEALTH_DATA;
 const KEY = 'hx-stealth1';
-let st = { ship: '', opt: { stealth: true, one: true, bare: true, low: true } };
+let st = { ship: '', branch: 'LIVE', opt: { stealth: true, one: true, bare: true, low: true } };
 try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* first time */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* full */ } };
 const $ = (id) => document.getElementById(id);
@@ -75,11 +75,14 @@ $('openErkul').addEventListener('click', () => {
     if (to === '') ov[p.p] = { kind: 'empty' };
     else if (to && c) ov[p.p] = { kind: p.k, className: c };
   });
-  const arg = encodeURIComponent(JSON.stringify({ ship: ship.k, ov, low: !!st.opt.low }));
+  const arg = encodeURIComponent(JSON.stringify({ ship: ship.k, ov, low: !!st.opt.low, branch: st.branch }));
   window.open(`https://erkul.games/calculator#hx-stealth=${arg}`, '_blank', 'noopener');
 });
 $('openSpv').addEventListener('click', () => {
-  window.open(`https://www.spviewer.eu/performance?ship=${encodeURIComponent(ship.k)}`, '_blank', 'noopener');
+  window.open(`https://www.spviewer.eu/performance?ship=${encodeURIComponent(ship.k)}#hx-build=${st.branch}`, '_blank', 'noopener');
 });
+// LIVE or PTU: which of their data Erkul and SPViewer open with
+$('branch').value = st.branch;
+$('branch').addEventListener('change', (e) => { st.branch = e.target.value; save(); });
 $('dataVer').textContent = `game version ${D.v}`;
 render();
