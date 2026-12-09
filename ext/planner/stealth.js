@@ -4,7 +4,7 @@
 
 const D = STEALTH_DATA;
 const KEY = 'hx-stealth1';
-let st = { ship: '', branch: 'LIVE', opt: { stealth: true, one: true, bare: true, low: true } };
+let st = { ship: '', branch: 'LIVE', cargo: false, sort: 'em', opt: { stealth: true, one: true, bare: true, low: true } };
 try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* first time */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* full */ } };
 const $ = (id) => document.getElementById(id);
@@ -55,7 +55,37 @@ function render() {
   });
   ['optStealth', 'optOne', 'optBare', 'optLow'].forEach((id) => { $(id).checked = !!st.opt[{ optStealth: 'stealth', optOne: 'one', optBare: 'bare', optLow: 'low' }[id]]; });
   document.title = `${ship.n} - Stealth loadout`;
+  renderRank();
 }
+
+// The ships with the lowest EM in the stealth build (then the smallest cross-section); with cargo only, if ticked
+function renderRank() {
+  const t = $('rank');
+  t.textContent = '';
+  const head = document.createElement('tr');
+  ['#', 'Ship', 'Cargo', 'Weapons', 'EM (est.)', 'Cross-section'].forEach((h) => { const th = document.createElement('th'); th.textContent = h; head.appendChild(th); });
+  t.appendChild(head);
+  const seen = new Set();
+  const list = D.ships.filter((s) => s.se && (!st.cargo || s.cargo >= 1))
+    .sort(st.sort === 'cs'
+      ? (a, b) => (a.cs || 1e9) - (b.cs || 1e9) || a.se - b.se
+      : (a, b) => Math.round(a.se / 100) - Math.round(b.se / 100) || (a.cs || 1e9) - (b.cs || 1e9))
+    .filter((s) => { const id = `${s.n.replace(/ (Wikelo|Teach's|PYAM).*$/, '')}|${s.se}|${s.cs}`; if (seen.has(id)) return false; seen.add(id); return true; })
+    .slice(0, 40);
+  list.forEach((s, i) => {
+    const tr = document.createElement('tr');
+    if (s.k === ship.k) tr.className = 'on';
+    [String(i + 1), s.n, s.cargo ? `${s.cargo} SCU` : '–', s.guns ? String(s.guns) : '–', num(s.se), s.cs ? num(s.cs) : '–'].forEach((c) => {
+      const td = document.createElement('td'); td.textContent = c; tr.appendChild(td);
+    });
+    tr.addEventListener('click', () => { ship = s; st.ship = s.k; save(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    t.appendChild(tr);
+  });
+}
+$('optCargo').checked = !!st.cargo;
+$('rankSort').value = st.sort === 'cs' ? 'cs' : 'em';
+$('rankSort').addEventListener('change', (e) => { st.sort = e.target.value; save(); renderRank(); });
+$('optCargo').addEventListener('change', (e) => { st.cargo = e.target.checked; save(); renderRank(); });
 
 // The ship list: type to search, pick from the list
 const dl = $('shipList');

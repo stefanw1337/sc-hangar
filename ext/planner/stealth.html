@@ -21,6 +21,13 @@
       </div>
       <p id="stock" class="st-stock"></p>
       <table id="parts" class="st-parts"></table>
+      <h2>Stealthiest ships</h2>
+      <div class="st-rank-opts">
+        <label class="st-opt st-inline"><input type="checkbox" id="optCargo"> Only ships with cargo <small>at least 1 SCU</small></label>
+        <label class="st-inline">Sort by <select id="rankSort"><option value="em">EM</option><option value="cs">Cross-section</option></select></label>
+      </div>
+      <p class="note st-rank-note">Each ship with this stealth build (stealth parts, one power plant and cooler, weapons and shields off, fewest pips): EM worked out from the game data (ships within 100 EM count as even, the smaller one first) - Erkul has the exact number, usually within a few percent; for big ships with many systems it is rougher. Cross-section: the ship's largest side. Click a ship to pick it.</p>
+      <table id="rank" class="st-parts st-rank"></table>
     </section>
     <aside>
       <h2>Build</h2>

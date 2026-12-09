@@ -16,7 +16,8 @@ set saves.
   which shows its signature with that build's numbers; "Open in SPViewer" opens the ship there (SPViewer can't be
   handed a loadout from outside, so the parts are swapped there by hand). LIVE or PTU: both sites open with the one
   chosen (their own LIVE / PTU switch is set). The parts come from the game data
-  (scunpacked-data): `python3 tools/stealth.py ships.json ship-items.json <game version> > ext/planner/stealth-data.js`.
+  (scunpacked-data), and so does a list of the stealthiest ships with this build (EM worked out as Erkul does, and the
+  cross-section), with a tick for ships with cargo only: `python3 tools/stealth.py ships.json ship-items.json <game version> > ext/planner/stealth-data.js`.
 - Opens from the toolbar button, or from the "Ship planner" button in your RSI hangar (My Gear → Pledges).
 
 Works on its own, and alongside SC Hangar Improvement and HangarXPLOR.

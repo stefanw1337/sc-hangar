@@ -20,3 +20,15 @@
 .st-branch select { margin-left: 8px; background: #0b141b; color: #fff; border: 1px solid var(--line); padding: 4px 6px; font: inherit; }
 .st-branch small { display: block; opacity: .65; font-size: 11px; }
 .st-parts tr.off td:last-child { color: var(--gold); }
+.st-inline { display: inline-block; margin: 0 0 4px; }
+.st-inline small { display: inline; margin-left: 6px; }
+.st-rank-note { margin: 4px 0 6px; }
+.st-rank tr:not(:first-child) { cursor: pointer; }
+.st-rank tr:not(:first-child):hover td { background: rgba(37, 228, 255, .08); }
+.st-rank tr.on td { color: #fff; background: rgba(37, 228, 255, .15); }
+.st-rank td:nth-child(n+3) { text-align: right; padding-right: 14px; }
+.st-rank th:nth-child(n+3) { text-align: right; padding-right: 14px; }
+.st-rank td:last-child { color: var(--text); }
+.st-rank td:nth-child(5) { color: var(--gold); }
+.st-rank-opts { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+.st-rank-opts select { margin-left: 6px; background: #0b141b; color: #fff; border: 1px solid var(--line); padding: 3px 6px; font: inherit; }

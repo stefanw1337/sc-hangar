@@ -40,6 +40,44 @@ names = {i['className'].lower(): (i.get('stdItem') or {}).get('Name') for i in i
 def min_pips(s):
     return ((((s.get('ResourceNetwork') or {}).get('Usage') or {}).get('Power') or {}).get('Minimum')) or 0
 mins = {i['className'].lower(): min_pips(i.get('stdItem') or {}) for i in items}
+maxs = {i['className'].lower(): ((((i.get('stdItem') or {}).get('ResourceNetwork') or {}).get('Usage') or {}).get('Power') or {}).get('Maximum') or 0 for i in items}
+ems = {i['className'].lower(): em_of(i.get('stdItem') or {}) or 0 for i in items}
+
+# The stealth build's EM, worked out as Erkul does: the power plant's EM per pip in use, and each powered part's EM
+# at its pips (on its fewest), times the armour's EM factor. Weapons and shields off, one cooler, flight on one pip.
+def estimate(ship, ports):
+    first = {}
+    for p in ports:
+        first.setdefault(p['k'], p)
+    if 'powerplant' not in first:
+        return None
+    if 'life' not in first:
+        return None
+    fixed = {}  # (parts the ship can't swap: as they come)
+    def walk(lo):
+        for it in lo or []:
+            k = KINDS.get((it.get('Type') or '').split('.')[0])
+            if k and it.get('ClassName'):
+                fixed.setdefault(k, it['ClassName'].lower())
+            walk(it.get('Loadout'))
+    walk(ship.get('Loadout'))
+    def part(k):
+        p = first.get(k)
+        if not p:
+            return fixed.get(k)
+        b = best.get(f"{k}{p['s']}")
+        return b['c'] if b else p['c']
+    em, pips = 0.0, 1  # (the flight controller: one pip)
+    for k in ('cooler', 'radar', 'life'):
+        c = part(k) if k != 'life' else (first['life']['c'] if 'life' in first else None)
+        if not c:
+            continue
+        lo, hi = mins.get(c) or 1, maxs.get(c) or 1
+        pips += lo
+        em += (ems.get(c) or 0) * lo / max(hi, lo)
+    em += (ems.get(part('powerplant')) or 0) * pips
+    mult = ((ship.get('Armor') or {}).get('SignalMultipliers') or {}).get('Electromagnetic') or 1
+    return round(em * mult)
 best = {}
 for (k, size), lst in cand.items():
     lst.sort(key=lambda x: (x['cl'] != 'Stealth', x['em'], GRADE.get(x['g'], 9)))
@@ -54,10 +92,10 @@ def ports(loadout, out):
         k = KINDS.get(t.split('.')[0])
         cls = (it.get('ClassName') or '').lower()
         if t.startswith('LifeSupport') and path:
-            out.append({'p': path, 'k': 'life', 's': size, 'n': names.get(cls) or '', 'm': mins.get(cls) or 0})
+            out.append({'p': path, 'k': 'life', 's': size, 'n': names.get(cls) or '', 'm': mins.get(cls) or 0, 'c': cls})
         elif it.get('Editable') and path:
             if k:
-                out.append({'p': path, 'k': k, 's': size, 'n': names.get(cls) or '', 'm': mins.get(cls) or 0})
+                out.append({'p': path, 'k': k, 's': size, 'n': names.get(cls) or '', 'm': mins.get(cls) or 0, 'c': cls})
             elif t.startswith('WeaponGun'):
                 out.append({'p': path, 'k': 'gun', 's': size, 'n': names.get(cls) or ''})
             elif t.startswith('MissileLauncher'):
@@ -79,8 +117,13 @@ for s in ships:
         continue
     seen.add(key)
     e = s.get('Emission') or {}
+    cs = s.get('CrossSection') or {}
+    se = estimate(s, p)
+    for x in p:
+        x.pop('c', None)
     out_ships.append({'k': key, 'n': s['Name'], 'r': s.get('Role') or '', 'em': e.get('EmShields'), 'ir': e.get('IrShields'),
-                      'cargo': s.get('Cargo') or 0, 'ports': p})
+                      'cargo': s.get('Cargo') or 0, 'se': se, 'cs': max(cs.get('X') or 0, cs.get('Y') or 0, cs.get('Z') or 0),
+                      'guns': sum(1 for x in p if x['k'] == 'gun'), 'ports': p})
 out_ships.sort(key=lambda x: x['n'].lower())
 
 print('// Made by tools/stealth.py from scunpacked-data (game data). Do not edit by hand.')
