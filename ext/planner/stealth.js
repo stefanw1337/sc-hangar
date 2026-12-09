@@ -20,17 +20,18 @@ let ship = D.ships.find((s) => s.k === st.ship) || D.ships.find((s) => s.k === '
 function plan() {
   const out = [];
   const firstOf = {};
-  ship.ports.forEach((p) => {
-    let to = null, c = null;
+  ship.ports.filter((p) => p.k !== 'life').forEach((p) => {
+    let to = null, c = null, m = p.m || 0;
     const keepOne = (p.k === 'powerplant' || p.k === 'cooler');
+    // weapons and shields stay fitted, switched off (no pips) - ready to power up for a fight
+    const off = st.opt.bare && (p.k === 'gun' || p.k === 'shield');
     if (keepOne && st.opt.one && firstOf[p.k]) to = '';
-    else if (st.opt.bare && (p.k === 'gun' || p.k === 'missile' || p.k === 'shield')) to = '';
     else if (st.opt.stealth && SWAP.includes(p.k)) {
       const b = D.best[p.k + p.s];
-      if (b && b.n !== p.n) { to = b.n; c = b.c; }
+      if (b && b.n !== p.n) { to = b.n; c = b.c; m = b.m; }
     }
     if (keepOne) firstOf[p.k] = true;
-    out.push({ p, to, c });
+    out.push({ p, to, c, m, off });
   });
   return out.sort((a, b) => ORDER.indexOf(a.p.k) - ORDER.indexOf(b.p.k));
 }
@@ -44,10 +45,11 @@ function render() {
   const head = document.createElement('tr');
   ['Part', 'Size', 'Stock', 'Stealth build'].forEach((h) => { const th = document.createElement('th'); th.textContent = h; head.appendChild(th); });
   t.appendChild(head);
-  plan().forEach(({ p, to }) => {
+  plan().forEach(({ p, to, off }) => {
     const tr = document.createElement('tr');
     if (to === '') tr.className = 'out'; else if (to) tr.className = 'swap';
-    const cells = [LABEL[p.k], `S${p.s}`, p.n || '(empty)', to === '' ? 'taken out' : to || 'as it is'];
+    if (off) tr.classList.add('off');
+    const cells = [LABEL[p.k], `S${p.s}`, p.n || '(empty)', (to === '' ? 'taken out' : to || 'as it is') + (off ? ' - off' : '')];
     cells.forEach((c) => { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); });
     t.appendChild(tr);
   });
@@ -75,7 +77,13 @@ $('openErkul').addEventListener('click', () => {
     if (to === '') ov[p.p] = { kind: 'empty' };
     else if (to && c) ov[p.p] = { kind: p.k, className: c };
   });
-  const arg = encodeURIComponent(JSON.stringify({ ship: ship.k, ov, low: !!st.opt.low, branch: st.branch }));
+  // Lowest power: each system on the fewest pips its part runs on (a radar may need 2), radar and life support
+  // never off - Erkul is told the ports and their pips, in case it left one out
+  const pips = {};
+  plan().forEach(({ p, to, m, off }) => { if (off) pips[p.p] = 0; else if (to !== '' && m) pips[p.p] = m; });
+  ship.ports.filter((p) => p.k === 'life' && p.m).forEach((p) => { pips[p.p] = p.m; });
+  const keep = ship.ports.filter((p) => (p.k === 'radar' || p.k === 'life') && !(ov[p.p] && ov[p.p].kind === 'empty')).map((p) => p.p);
+  const arg = encodeURIComponent(JSON.stringify({ ship: ship.k, ov, low: !!st.opt.low, off: !!st.opt.bare, pips, keep, branch: st.branch }));
   window.open(`https://erkul.games/calculator#hx-stealth=${arg}`, '_blank', 'noopener');
 });
 $('openSpv').addEventListener('click', () => {

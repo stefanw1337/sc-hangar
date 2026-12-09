@@ -19,3 +19,4 @@
 .st-branch { display: block; margin: 14px 0 0; }
 .st-branch select { margin-left: 8px; background: #0b141b; color: #fff; border: 1px solid var(--line); padding: 4px 6px; font: inherit; }
 .st-branch small { display: block; opacity: .65; font-size: 11px; }
+.st-parts tr.off td:last-child { color: var(--gold); }

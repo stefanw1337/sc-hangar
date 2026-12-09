@@ -36,11 +36,15 @@ for i in items:
 
 # For each kind and size: the lowest emission, stealth class first, best grade on a tie
 names = {i['className'].lower(): (i.get('stdItem') or {}).get('Name') for i in items}
+# the fewest power pips a component runs on (fewer and it is off)
+def min_pips(s):
+    return ((((s.get('ResourceNetwork') or {}).get('Usage') or {}).get('Power') or {}).get('Minimum')) or 0
+mins = {i['className'].lower(): min_pips(i.get('stdItem') or {}) for i in items}
 best = {}
 for (k, size), lst in cand.items():
     lst.sort(key=lambda x: (x['cl'] != 'Stealth', x['em'], GRADE.get(x['g'], 9)))
     b = lst[0]
-    best[f'{k}{size}'] = {'c': b['c'], 'n': b['n'], 'cl': b['cl'], 'g': b['g']}
+    best[f'{k}{size}'] = {'c': b['c'], 'n': b['n'], 'cl': b['cl'], 'g': b['g'], 'm': mins.get(b['c']) or 0}
 
 def ports(loadout, out):
     for it in loadout or []:
@@ -49,9 +53,11 @@ def ports(loadout, out):
         size = it.get('InstalledSize') or it.get('MaxSize')
         k = KINDS.get(t.split('.')[0])
         cls = (it.get('ClassName') or '').lower()
-        if it.get('Editable') and path:
+        if t.startswith('LifeSupport') and path:
+            out.append({'p': path, 'k': 'life', 's': size, 'n': names.get(cls) or '', 'm': mins.get(cls) or 0})
+        elif it.get('Editable') and path:
             if k:
-                out.append({'p': path, 'k': k, 's': size, 'n': names.get(cls) or ''})
+                out.append({'p': path, 'k': k, 's': size, 'n': names.get(cls) or '', 'm': mins.get(cls) or 0})
             elif t.startswith('WeaponGun'):
                 out.append({'p': path, 'k': 'gun', 's': size, 'n': names.get(cls) or ''})
             elif t.startswith('MissileLauncher'):
