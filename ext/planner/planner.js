@@ -379,6 +379,10 @@ function renderTabs() {
     b.addEventListener('click', () => { if (s.id === ship.id) return; ship = s; store.ship = s.id; save(); layout = {}; current = null; $('name').value = ''; render(); });
     tabs.appendChild(b);
   });
+  // the other page: any ship with stealth parts, opened in Erkul's calculator
+  const a = document.createElement('a'); a.className = 'tab stealth'; a.href = 'stealth.html'; a.textContent = 'Stealth loadout';
+  a.title = 'Any ship with the stealthiest parts, opened in Erkul\'s calculator';
+  tabs.appendChild(a);
 }
 function renderPresets() {
   const p = $('presets'); p.textContent = '';

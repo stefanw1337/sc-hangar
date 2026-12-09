@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "SC Hangar Ship Planner",
   "version": "1.0.1",
-  "description": "Plan the modules of Star Citizen's modular ships (Endeavor, Galaxy, Retaliator, Apollo, Aurora Mk II, Caterpillar, Redeemer, Carrack, 600i) on RSI's own 3D model of the ship, and see what the layout costs.",
+  "description": "Plan the modules of Star Citizen's modular ships (Endeavor, Galaxy, Carrack, 600i and more) on RSI's 3D model and see what a layout costs. Give any ship a stealth loadout to open in Erkul's calculator.",
   "browser_specific_settings": {
     "gecko": {
       "id": "sc-hangar-ship-planner@stefanw1337",
@@ -50,6 +50,16 @@
         "content/button.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://erkul.games/*",
+        "https://www.erkul.games/*"
+      ],
+      "js": [
+        "content/erkul.js"
+      ],
+      "run_at": "document_start"
     }
   ]
 }

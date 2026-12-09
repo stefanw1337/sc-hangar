@@ -1,0 +1,18 @@
+/* Stealth loadout page (with planner.css) */
+#tabs a.tab { padding: 6px 12px; color: #25e4ff; background: rgba(12, 30, 45, .9); border: 1px solid rgba(37, 228, 255, .35); text-decoration: none; }
+#tabs a.tab:hover { border-color: #25e4ff; }
+#tabs a.tab.on { background: rgba(37, 228, 255, .2); border-color: #25e4ff; color: #fff; }
+.st-pick { display: flex; align-items: center; gap: 10px; }
+.st-pick label { color: var(--cyan); text-transform: uppercase; letter-spacing: 1px; font-size: 12px; }
+.st-pick input { flex: 1; max-width: 420px; background: #0b141b; color: #fff; border: 1px solid var(--line); padding: 7px 9px; font: inherit; }
+.st-stock { margin: 12px 0 0; opacity: .85; }
+.st-parts th { text-align: left; font-weight: 600; color: var(--cyan); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); }
+.st-parts td { padding: 5px 8px 5px 0; }
+.st-parts td:last-child { text-align: left; color: var(--text); }
+.st-parts tr.swap td:last-child { color: #7ff0a8; }
+.st-parts tr.out td:last-child { color: #e2575f; }
+.st-parts tr.out td:nth-child(3) { opacity: .6; }
+.st-opt { display: block; margin: 0 0 10px; cursor: pointer; }
+.st-opt input { margin: 0 6px 0 0; vertical-align: -1px; }
+.st-opt small { display: block; margin-left: 21px; opacity: .65; font-size: 11px; }
+.st-open { display: flex; gap: 8px; margin-top: 16px; }

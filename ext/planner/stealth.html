@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stealth loadout - SC Hangar Ship Planner</title>
+<link rel="stylesheet" href="planner.css">
+<link rel="stylesheet" href="stealth.css">
+</head>
+<body>
+  <header>
+    <h1>Stealth loadout</h1>
+    <p class="sub">Pick any ship: the planner swaps in the stealthiest component of each size, and opens the loadout in Erkul's calculator, which shows the signature it gets with the current patch's numbers.</p>
+    <nav id="tabs"><a class="tab" href="planner.html">Module planner</a><a class="tab on" href="stealth.html">Stealth loadout</a></nav>
+  </header>
+  <main>
+    <section class="ship st-main">
+      <div class="st-pick">
+        <label for="shipSearch">Ship</label>
+        <input id="shipSearch" type="search" list="shipList" placeholder="Type a ship's name…" autocomplete="off" spellcheck="false">
+        <datalist id="shipList"></datalist>
+      </div>
+      <p id="stock" class="st-stock"></p>
+      <table id="parts" class="st-parts"></table>
+    </section>
+    <aside>
+      <h2>Build</h2>
+      <label class="st-opt"><input type="checkbox" id="optStealth" checked> Stealth components <small>the lowest EM of each size: power plant, coolers, shields, radar, quantum drive</small></label>
+      <label class="st-opt"><input type="checkbox" id="optOne" checked> One power plant and one cooler <small>the others taken out</small></label>
+      <label class="st-opt"><input type="checkbox" id="optBare" checked> No weapons, missiles or shields</label>
+      <label class="st-opt"><input type="checkbox" id="optLow" checked> Every system on its lowest power <small>one pip each - radar and life support included - set in Erkul once it has worked out the power (the page loads twice)</small></label>
+      <div class="st-open">
+        <button id="openErkul" type="button">Open in Erkul</button>
+        <button id="openSpv" type="button" class="ghost">Open in SPViewer</button>
+      </div>
+      <p class="note" id="spvNote">SPViewer only opens loadouts saved on its own server, so it opens with the ship's stock parts: swap them there as the list shows.</p>
+      <p class="note">Parts and the stock signature from the game data (<a href="https://github.com/StarCitizenWiki/scunpacked-data" target="_blank" rel="noopener">scunpacked-data</a>, <span id="dataVer"></span>). Erkul and SPViewer show the numbers of the patch they are on. The loadout is handed to Erkul in the address and kept in your browser like any loadout you make there - nothing is sent anywhere.<br>Unofficial fan-made add-on, not affiliated with Cloud Imperium Games or Roberts Space Industries, Erkul or SPViewer.</p>
+    </aside>
+  </main>
+  <script src="stealth-data.js"></script>
+  <script src="stealth.js"></script>
+</body>
+</html>

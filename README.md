@@ -10,6 +10,12 @@ set saves.
   (one Landing Bay, two Bio-dome pairs at most and not side by side, Medical Bay and Supercollider over two positions …).
 - Endeavor modules are shown as 3D models (made from RSI's module renders) on the ship.
 - Save layouts by name (kept in your browser).
+- Stealth loadout: pick any ship, and the planner swaps in the stealthiest component of each size (power plant,
+  coolers, shields, radar, quantum drive), can keep just one power plant and one cooler, take out weapons, missiles and
+  shields, and put every system on one pip. "Open in Erkul" opens the loadout in Erkul's calculator (erkul.games),
+  which shows its signature with the current patch's numbers; "Open in SPViewer" opens the ship there (SPViewer only
+  opens loadouts saved on its own server, so the parts are swapped there by hand). The parts come from the game data
+  (scunpacked-data): `python3 tools/stealth.py ships.json ship-items.json <game version> > ext/planner/stealth-data.js`.
 - Opens from the toolbar button, or from the "Ship planner" button in your RSI hangar (My Gear → Pledges).
 
 Works on its own, and alongside SC Hangar Improvement and HangarXPLOR.

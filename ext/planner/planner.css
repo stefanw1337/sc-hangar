@@ -117,3 +117,5 @@ tr.empty td { opacity: .6; font-style: italic; }
 .hx-views .gap { width: 12px; }
 .hx-views button:disabled { opacity: .35; cursor: default; border-color: rgba(37, 228, 255, .15); }
 .hx-views select { padding: 4px 8px; color: #25e4ff; background: rgba(12, 30, 45, .9); border: 1px solid rgba(37, 228, 255, .3); font: inherit; font-size: 13px; margin-left: 8px; }
+#tabs a.tab.stealth { margin-left: 14px; padding: 6px 12px; color: #25e4ff; background: rgba(12, 30, 45, .9); border: 1px dashed rgba(37, 228, 255, .5); text-decoration: none; }
+#tabs a.tab.stealth:hover { border-color: #25e4ff; border-style: solid; }
