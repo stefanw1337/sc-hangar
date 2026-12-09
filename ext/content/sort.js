@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RSI Hangar – Sort by set or colour (with HangarXPLOR)
 // @namespace    stefanw1337
-// @version      1.53.1
+// @version      1.53.2
 // @description  Adds a "Sort" dropdown next to HangarXPLOR's filters: group paints by set (all "Lovestruck" paints
 //               together), show only sets, or sort by the main colour of the picture, and a "Chairman's Club first"
 //               checkbox (for Concierge members), and your real "Total spent" under HangarXPLOR's value. Works on what HangarXPLOR shows, so its own filters still apply
@@ -1859,8 +1859,11 @@
           };
           // A paint pledge you also have inside a pack: its own card goes to "Duplicates" (there it can be selected and
           // melted), and its ship's/set's group keeps a card that points there
-          const shown0 = new Set(groups.flatMap(([, l]) => l));
-          const moved = [...alsoIn.keys()].filter((li) => shown0.has(li));
+          // (also when the view's filter took its group away: "Duplicates" stays in every view and step but the
+          // red one per ship, the paints for ships you don't own)
+          const qq0 = searchWords();
+          const moved = (ships && showNoShip()) ? []
+            : [...alsoIn.keys()].filter((li) => { const t = plain(nameOf(li)); return qq0.every((w) => t.includes(w)); });
           const movedSet = new Set(moved);
           if (moved.length) {
             groups = groups.map((g) => {
