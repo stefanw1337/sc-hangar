@@ -122,7 +122,7 @@ for s in ships:
     for x in p:
         x.pop('c', None)
     out_ships.append({'k': key, 'n': s['Name'], 'r': s.get('Role') or '', 'em': e.get('EmShields'), 'ir': e.get('IrShields'),
-                      'cargo': s.get('Cargo') or 0, 'se': se, 'cs': max(cs.get('X') or 0, cs.get('Y') or 0, cs.get('Z') or 0),
+                      'cargo': s.get('Cargo') or 0, 'se': se, 'cs': round(max(cs.get('X') or 0, cs.get('Y') or 0, cs.get('Z') or 0) * ((((s.get('Armor') or {}).get('SignalMultipliers') or {}).get('CrossSection')) or 1)),
                       'guns': sum(1 for x in p if x['k'] == 'gun'), 'ports': p})
 out_ships.sort(key=lambda x: x['n'].lower())
 
